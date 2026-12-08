@@ -13,6 +13,7 @@ import sys
 from .._repository import environment_tool, repository_root
 from ..benchmarks.environment import ensure_record_location, utc_now
 
+from ..benchmarks.mlp_contract import DECODE_ONLY
 from .evidence import sha, write, source_identity
 
 SPLITS = ('holdout', 'optimization_holdout', 'decode_holdout')
@@ -96,7 +97,7 @@ def expected_checks(cases, variants):
     expected = Counter()
     for variant in variants:
         for case, spec in cases.items():
-            rows = 1 if variant >= 8 else spec['rows']
+            rows = 1 if variant in DECODE_ONLY else spec['rows']
             for mode in ('local', 'full'):
                 for stage in STAGES:
                     expected[variant, case, mode, stage, 0, rows] += 1
@@ -106,7 +107,7 @@ def expected_checks(cases, variants):
                 for stage in STAGES:
                     expected[variant, case, 'chunk', stage, start, count] += 1
                 start += count
-        lengths = [1] * 12 if variant >= 8 else [17, 1, 7, 15, 16, 1, 17, 7, 1, 16, 15, 1]
+        lengths = [1] * 12 if variant in DECODE_ONLY else [17, 1, 7, 15, 16, 1, 17, 7, 1, 16, 15, 1]
         for j, rows in enumerate(lengths):
             for stage in ('D', 'Y'):
                 expected[variant, REUSE_CASE, 'reuse', stage, (j * 3) % (18 - rows), rows] += 1

@@ -44,7 +44,6 @@ comptime KV_BLOCK_SIZE = _kv_block_size[get_defined_int["KV_BLOCK_SIZE", default
 comptime KV_HEAD_MAJOR = get_defined_int["KV_HEAD_MAJOR", default=0]() == 1
 
 
-@fieldwise_init
 struct ExecutionPlan(ImplicitlyCopyable, Movable):
     """One call's decoder configuration and decode features.
 
@@ -57,7 +56,21 @@ struct ExecutionPlan(ImplicitlyCopyable, Movable):
     var swap_buffers: Bool
     var fuse_residual_norm: Bool
 
+    var max_prefill_mlp: Bool
+
+    def __init__(out self, configuration: Int, gpu_argmax: Bool, swap_buffers: Bool,
+                 fuse_residual_norm: Bool, max_prefill_mlp: Bool = False):
+        self.configuration = configuration
+        self.gpu_argmax = gpu_argmax
+        self.swap_buffers = swap_buffers
+        self.fuse_residual_norm = fuse_residual_norm
+        self.max_prefill_mlp = max_prefill_mlp
+
     def validate(self, rows: Int, sequences: Int = 1) raises:
+        if self.max_prefill_mlp and (rows <= 1 or sequences != 1 or
+                (self.configuration != DECODER_BASELINE and self.configuration != DECODER_SPLIT8
+                 and self.configuration != DECODER_SPLIT8_TILED and self.configuration != DECODER_CONSISTENT_MMA)):
+            raise Error("MAX MLP prefill requires a multi-row Fast prefill configuration")
         var fused = self.configuration == DECODER_FUSED_DECODE
         var features = self.gpu_argmax or self.swap_buffers or self.fuse_residual_norm
         if self.configuration == DECODER_MIXED:
@@ -99,7 +112,7 @@ def _check_batch(rows: Int, total: Int, sequences: Int) raises:
                     + String(MAX_CONTEXT) + " tokens in its longest sequence")
 
 
-def fast_plan(rows: Int, total: Int, device: String, sequences: Int = 1) raises -> ExecutionPlan:
+def fast_plan(rows: Int, total: Int, device: String, sequences: Int = 1, *, max_prefill_mlp: Bool = False) raises -> ExecutionPlan:
     """The measured lookup. A decode step of several sequences, one row each, takes
     configuration 26 on the measured device; total is then its longest sequence."""
     if sequences > 1:
@@ -112,7 +125,7 @@ def fast_plan(rows: Int, total: Int, device: String, sequences: Int = 1) raises 
         return ExecutionPlan(DECODER_BASELINE, False, False, False)
     if rows == 1:
         return ExecutionPlan(DECODER_FUSED_DECODE, True, True, True)
-    return ExecutionPlan(fast_prefill_configuration(rows, total), False, False, False)
+    return ExecutionPlan(fast_prefill_configuration(rows, total), False, False, False, max_prefill_mlp)
 
 
 def baseline_plan(rows: Int, total: Int) raises -> ExecutionPlan:

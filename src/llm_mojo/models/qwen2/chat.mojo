@@ -4,6 +4,7 @@ History is authoritative; the length its block manager has committed identifies
 the already submitted prefix, whose K/V rows live in the blocks of the session's
 table. No rendered-text round trip is used for generated assistant tokens.
 """
+from std.sys import get_defined_int
 from max.gpu.host import DeviceContext
 from llm_mojo.models.qwen2.model import QwenModel, VOCABULARY
 from llm_mojo.models.qwen2.plan import KV_BLOCK_SIZE, KV_HEAD_MAJOR, MAX_CONTEXT, fast_plan
@@ -111,7 +112,8 @@ struct ChatSession(Movable):
             raise Error("Session needs /reset after an execution failure.")
         self.history.begin(tokenizer,work,message,maximum,self.model.capacity)
 
-    def submit_next(mut self, ctx: DeviceContext) raises:
+    def submit_next(mut self, ctx: DeviceContext, *,
+                    max_prefill_mlp: Bool = get_defined_int["CHAT_MAX_PREFILL_MLP", default=0]() == 1) raises:
         var cached = self.length()
         if not self.history.generating or not self.model.valid or cached >= len(self.history.tokens):
             raise Error("no valid pending chat input")
@@ -121,7 +123,7 @@ struct ChatSession(Movable):
             ids.append(self.history.tokens[cached+i])
         self.blocks.reserve(self.sequence,cached+rows)
         self.model.forward(ctx,StepBatch.sequence(ids,cached,self.table(),self.kv.block_size),self.kv,
-            fast_plan(rows,cached+rows,ctx.name()))
+            fast_plan(rows,cached+rows,ctx.name(),max_prefill_mlp=max_prefill_mlp))
         self.blocks.commit(self.sequence,cached+rows)
 
     def sample(mut self, ctx: DeviceContext) raises -> Int:

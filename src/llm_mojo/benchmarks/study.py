@@ -260,6 +260,13 @@ STUDIES['mlp_final'] = {
     'names':{v:mlp.NAMES[v] for v in (0,7)}}
 
 
+for phase, rows, control in [('decode', [1], 0), ('prefill', [17, 1024], 7)]:
+    STUDIES['mlp_max_matmul_' + phase] = {
+        **STUDIES['mlp'], 'rows': rows, 'layers': [1, 24],
+        'control': control, 'candidates': [control, mlp.MAX_MATMUL],
+        'names': {v: mlp.NAMES[v] for v in (control, mlp.MAX_MATMUL)}}
+
+
 def workloads(spec):
     return spec.get('workloads', [dict(rows=r) for r in spec.get('rows', [])])
 

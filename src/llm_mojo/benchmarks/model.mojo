@@ -23,6 +23,7 @@ from max.gpu import global_idx
 from llm_mojo.kernels.linear import DECODE_ARRANGEMENTS, decode_arrangement_reordered, enqueue_linear_decode_rows_apple_gpu
 from llm_mojo.kernels.paged_kv import kv_row
 from llm_mojo.models.qwen2.model import HEAD_DIM, KV_HEADS, KV_WIDTH, LAYERS, QwenModel, save_bf16
+from llm_mojo.models.qwen2.chat import ChatSession, DEFAULT_SYSTEM
 from llm_mojo.models.qwen2.plan import fast_plan
 from llm_mojo.models.qwen2.tokenizer import Tokenizer, TokenizerWorkspace
 from llm_mojo.runtime.clock import now
@@ -619,6 +620,61 @@ def paged_bench(prepared: String, tables: String, context: Int, first: Int, stud
     print("BATCH_COMPLETE")
 
 
+def max_prefill(prepared: String, tables: String, output: String, block: Int) raises:
+    """Time resident chat from pretokenized prompt submission through first selection."""
+    if block < 1 or block > 4:
+        raise Error("expected calibration block 1..4")
+    var ctx = DeviceContext()
+    if ctx.name() != "Apple M4 Pro" or ctx.api() != "metal":
+        raise Error("MAX prefill comparison requires Apple M4 Pro / Metal")
+    var tokenizer = Tokenizer(tables)
+    var work = TokenizerWorkspace()
+    var session = ChatSession(ctx, prepared, tokenizer, work, DEFAULT_SYSTEM)
+    var history = frozen_history(tables)
+    var reverse = block == 2 or block == 3
+    print("device:",ctx.name(),"api:",ctx.api(),flush=True)
+    var lengths = [17, 257, 1024]
+    for index in range(len(lengths)):
+        var length = lengths[len(lengths)-1-index if reverse else index]
+        var prompt = List[Int](capacity=length)
+        for j in range(length):
+            prompt.append(history[j])
+        print("prompt",length,prompt,flush=True)
+        for comparison_index in range(2):
+            var comparison = 1-comparison_index if reverse else comparison_index
+            for arm_index in range(2):
+                var arm = 1-arm_index if reverse else arm_index
+                var use_max = comparison == 1 and arm == 1
+                var expected_token = -1
+                for iteration in range(20):
+                    session.reset(ctx)
+                    session.history.tokens = prompt.copy()
+                    session.history.generating = True
+                    session.history.maximum = 1
+                    var max_layers = 0
+                    var started = now()
+                    while session.length() < length:
+                        session.submit_next(ctx, max_prefill_mlp=use_max)
+                        max_layers += session.model.last_route.max_mlp_layers
+                    var token = session.sample(ctx)
+                    var elapsed = now() - started
+                    var chunks = length // 256 + Int(length % 256 > 1)
+                    if (session.model.submitted_rows != length * LAYERS
+                            or max_layers != (chunks * LAYERS if use_max else 0)):
+                        raise Error("incorrect prefill work or MLP route")
+                    if iteration == 0:
+                        expected_token = token
+                        if block == 1 and comparison == 1:
+                            save_bf16(session.model.logits, output + "/logits-" + String(length)
+                                + "-" + String(arm) + ".bin", 151936)
+                    if token != expected_token:
+                        raise Error("same route selected a different token")
+                    if iteration >= 10:
+                        print("sample",block,length,comparison,arm,iteration-10,elapsed,token,max_layers)
+        print("completed rows",length,flush=True)
+    print("MAX_PREFILL_COMPLETE")
+
+
 def paged_prefill_workloads() -> List[Int]:
     """2d's prefill chunks as rows, total pairs: the runtime study's eleven cells, then
     256-row chunks after 256 and 2,816 cached tokens."""
@@ -815,6 +871,9 @@ def main() raises:
             paged_bench(String(cli[2]),String(cli[3]),context,first,String(cli[6]))
         else:
             batch_bench(String(cli[2]),String(cli[3]),context,first,String(cli[6]))
+        return
+    if len(cli) == 6 and String(cli[1]) == "max-prefill":
+        max_prefill(String(cli[2]), String(cli[3]), String(cli[4]), Int(String(cli[5])))
         return
     if len(cli) == 6 and String(cli[1]) == "paged-prefill":
         var first = Int(String(cli[4]))

@@ -1,4 +1,5 @@
 """Materialized Qwen MLP. Caller owns storage and one ordered Metal stream."""
+from linalg.matmul import matmul
 from layout import TensorLayout, TileTensor, row_major
 from max.gpu.host import DeviceBuffer, DeviceContext
 from llm_mojo.kernels.rms_norm import enqueue_rms_norm_apple_gpu
@@ -15,6 +16,13 @@ from llm_mojo.kernels.swiglu import enqueue_silu_apple_gpu, enqueue_multiply_app
 from llm_mojo.kernels.residual import enqueue_residual_apple_gpu
 
 
+comptime MLP_MAX_MATMUL = 20
+
+
+def mlp_decode_only(mapping: Int) -> Bool:
+    return mapping >= 8 and mapping <= 18
+
+
 def mlp_projection_mapping(mapping: Int, stage: Int) -> Int:
     """0 rowwise; 1/2/3 tile gate/up; 4/5/6 tile down; 7 combines finalists.
 
@@ -22,6 +30,8 @@ def mlp_projection_mapping(mapping: Int, stage: Int) -> Int:
     reuses each rowwise weight across four rows for all three projections.
     Public entrypoints validate the configuration before enqueue.
     """
+    if mapping == MLP_MAX_MATMUL:
+        return 8 if stage == 1 or stage == 2 or stage == 5 else 0
     if mapping == 19:
         return 7 if stage == 1 or stage == 2 or stage == 5 else 0
     if mapping >= 8:
@@ -79,10 +89,12 @@ def _enqueue_projection[
 
     elif mapping == 7:
         enqueue_linear_rowwise_rows_apple_gpu[4](ctx, input, weight, output)
+    elif mapping == 8:
+        matmul[transpose_b=True, target="gpu"](output, input, weight, ctx)
 
 
 def mlp_combines_gate_up(mapping: Int) -> Bool:
-    if mapping == 19:
+    if not mlp_decode_only(mapping):
         return False
     var gate_mapping = 8 + (mapping - 13) // 2 if mapping >= 13 else mapping
     return gate_mapping == 8 or gate_mapping == 10
@@ -184,10 +196,10 @@ def _validate_mlp[
     mapping: Int,
 ) raises:
     comptime assert x.flat_rank == 2
-    if mapping < 0 or mapping > 19:
+    if mapping < 0 or mapping > MLP_MAX_MATMUL:
         raise Error("unknown MLP projection mapping")
     var r = Int(x.dim[0]())
-    if mapping >= 8 and mapping <= 18 and r != 1:
+    if mlp_decode_only(mapping) and r != 1:
         raise Error("MLP decode mapping requires one row")
     if (
         r <= 0
@@ -287,7 +299,7 @@ def enqueue_mlp_apple_gpu[
     x: TileTensor[DType.bfloat16, XL, MutAnyOrigin],
     mapping: Int = 0,
 ) raises:
-    """Six or seven ordered dispatches; no allocation, upload, or synchronization.
+    """Seven materialized stages on the caller's ordered stream.
 
     X and weights must not overlap any writable workspace. All buffers live on
     this stream through completion. Consume output before workspace reuse.
@@ -297,6 +309,7 @@ def enqueue_mlp_apple_gpu[
     Decode-only 8/9/10 combine gate/up launches and/or use two outputs/group;
     11/12 cooperate with two/four groups per down output. 13..18 compose them.
     Mapping 19 reuses each weight across four independent rowwise reductions.
+    Mapping 20 delegates the three bias-free projections to MAX matmul.
     Isolated stage APIs always enqueue exactly that stage, even for a combined
     mapping; the complete entrypoint combines stages 1/2 into one dispatch.
     """

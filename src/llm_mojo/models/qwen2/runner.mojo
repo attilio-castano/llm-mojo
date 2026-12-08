@@ -146,7 +146,7 @@ struct QwenAsyncSlot(Movable):
         self.ticket = -1
         self.samples = 0
         self.pending = False
-        self.route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0)
+        self.route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0, 0)
 
 
 struct QwenAsyncRunner(EngineChatRunner, AsyncModelRunner):
@@ -245,7 +245,7 @@ struct QwenAsyncRunner(EngineChatRunner, AsyncModelRunner):
         for bank in range(2):
             self.slots[bank].ticket = -1
             self.slots[bank].samples = 0
-            self.slots[bank].route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0)
+            self.slots[bank].route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0, 0)
         self.origin_ns = Int(now())
 
     def pending(self) -> Int:

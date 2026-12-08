@@ -22,7 +22,7 @@ from llm_mojo.kernels.linear import enqueue_linear_decode_rows_apple_gpu
 from llm_mojo.kernels.residual_norm import enqueue_residual_norm
 from llm_mojo.kernels.rms_norm import enqueue_rms_norm_apple_gpu
 from llm_mojo.kernels.swiglu import enqueue_silu_multiply_apple_gpu
-from llm_mojo.layers.mlp import MLPWeights, MLPWorkspace, _validate_mlp, enqueue_mlp_apple_gpu
+from llm_mojo.layers.mlp import MLP_MAX_MATMUL, MLPWeights, MLPWorkspace, _validate_mlp, enqueue_mlp_apple_gpu
 
 # Decoder configurations used by the Qwen model. IDs stay numeric because retained
 # evidence records them; docs/generation.md#workload-policy describes each route.
@@ -233,7 +233,7 @@ def enqueue_decoder_layer_configuration_paged[HEAD_MAJOR: Bool, XL: TensorLayout
     positions: TileTensor[DType.int32, SL, MutAnyOrigin],
     past: Int, layer: Int, layers: Int, block_size: Int,
     mut attention: AttentionWorkspace, mut mw: MLPWeights, mut mlp: MLPWorkspace,
-    x: TileTensor[DType.bfloat16, XL, MutAnyOrigin], configuration: Int,
+    x: TileTensor[DType.bfloat16, XL, MutAnyOrigin], configuration: Int, max_prefill_mlp: Bool = False,
 ) raises -> Int:
     """enqueue_decoder_layer_configuration for one paged sequence; returns the attention route.
 
@@ -247,7 +247,7 @@ def enqueue_decoder_layer_configuration_paged[HEAD_MAJOR: Bool, XL: TensorLayout
         past, layer, layers, block_size, attention, x, Int(mappings[0]), Int(mappings[1]))
     enqueue_mlp_apple_gpu(ctx, mw, mlp,
                          TileTensor(attention.output, row_major(Int(x.dim[0]()), aw.hidden)),
-                         Int(mappings[2]))
+                         MLP_MAX_MATMUL if max_prefill_mlp else Int(mappings[2]))
     return route
 
 

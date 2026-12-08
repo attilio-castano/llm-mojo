@@ -203,6 +203,7 @@ struct ForwardRoute(ImplicitlyCopyable, Movable):
     var gpu_argmax: Bool
     var sequences: Int
     var decode_launches: Int
+    var max_mlp_layers: Int
 
     def describe(self) -> String:
         return ("configuration=" + String(self.configuration) + " layers=" + String(self.layers)
@@ -282,7 +283,7 @@ struct QwenModel(Movable):
         self.valid = True
         self.submitted_rows = 0
         self.sampled_rows = 0
-        self.last_route = ForwardRoute(-1, 0, 0, 0, 0, 0, 0, False, False, 0, 0)
+        self.last_route = ForwardRoute(-1, 0, 0, 0, 0, 0, 0, False, False, 0, 0, 0)
         self.observation = List[UInt64](capacity=10)
         for _ in range(10):
             self.observation.append(0)
@@ -553,7 +554,7 @@ struct QwenModel(Movable):
         """Configuration 26: one row per sequence through the decode composition, GPU argmax per row."""
         var sequences = batch.sequences()
         var layer_count = len(self.layers)
-        var route = ForwardRoute(plan.configuration, 0, 0, 0, 0, 0, 0, False, False, sequences, 0)
+        var route = ForwardRoute(plan.configuration, 0, 0, 0, 0, 0, 0, False, False, sequences, 0, 0)
         var capture = request.directory
         self._upload(batch)
         self._mark[OBSERVE](MARK_TOKENS)
@@ -631,7 +632,7 @@ struct QwenModel(Movable):
         var rows = batch.rows()
         var sampled = len(batch.logits_rows)
         var layer_count = len(self.layers)
-        var route = ForwardRoute(plan.configuration, 0, 0, 0, 0, 0, 0, False, False, batch.sequences(), 0)
+        var route = ForwardRoute(plan.configuration, 0, 0, 0, 0, 0, 0, False, False, batch.sequences(), 0, 0)
         self._upload(batch)
         self._mark[OBSERVE](MARK_TOKENS)
         var positions = TileTensor(self.step_input.unsafe_ptr().unsafe_offset(self.max_rows),row_major(rows))
@@ -708,7 +709,7 @@ struct QwenModel(Movable):
         """Every other configuration: one sequence through the generic layer dispatch and a CPU greedy."""
         var rows = batch.rows()
         var layer_count = len(self.layers)
-        var route = ForwardRoute(plan.configuration, 0, 0, 0, 0, 0, 0, False, False, 1, 0)
+        var route = ForwardRoute(plan.configuration, 0, 0, 0, 0, 0, 0, False, False, 1, 0, 0)
         var capture = request.directory
         var past = batch.positions[0]
         self._upload(batch)
@@ -723,7 +724,8 @@ struct QwenModel(Movable):
         for i in range(layer_count):
             _ = enqueue_decoder_layer_configuration_paged[HEAD_MAJOR](ctx,self.layers[i].attention,kv.storage,
                 table,positions,past,i,layer_count,kv.block_size,self.attention,self.layers[i].mlp,self.mlp,
-                TileTensor(self.input,row_major(rows,HIDDEN)),plan.configuration)
+                TileTensor(self.input,row_major(rows,HIDDEN)),plan.configuration,plan.max_prefill_mlp)
+            route.max_mlp_layers += Int(plan.max_prefill_mlp)
             route.layers += 1
             comptime if CAPTURE:
                 if request.include_norms:
