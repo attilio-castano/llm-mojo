@@ -3,6 +3,8 @@ from layout import TileTensor, row_major
 from max.gpu.host import DeviceBuffer, DeviceContext
 from llm_mojo.layers.mlp import (
     MLPWeights,
+    MLP_MAX_MATMUL,
+    mlp_decode_only,
     mlp_combines_gate_up,
     MLPWorkspace,
     enqueue_mlp_apple_gpu,
@@ -92,10 +94,10 @@ def main() raises:
         or rows > 4096
         or (layers != 1 and layers != 24)
         or candidate < 0
-        or candidate > 18
-        or ((candidate >= 8 or control >= 8) and rows != 1)
+        or (candidate > 18 and candidate != MLP_MAX_MATMUL)
+        or ((mlp_decode_only(candidate) or mlp_decode_only(control)) and rows != 1)
         or control < 0
-        or control > 18
+        or (control > 18 and control != MLP_MAX_MATMUL)
         or (first != 0 and first != 1)
         or Int(args[6]) != 1601
         or repetitions < 1
