@@ -155,7 +155,7 @@ def main():
             continue
         check_arrays(case, (*INPUTS, *STAGES), expected)
         available = len(np.load(case/'X.npy', mmap_mode='r'))
-        rows = args.rows or available
+        rows = available if args.rows is None else args.rows
         if not 1 <= rows <= available:
             raise ValueError('invalid fixture prefix')
         passed &= run_case(session, device, case, rows, args.mode, models, budgets)
