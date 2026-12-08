@@ -43,7 +43,39 @@ def make_graph(shapes, observe):
     return graph
 
 
-def run_case(session, device, case, rows, mode, models):
+def check_arrays(case, names, expected):
+    for name in names:
+        path = case / (name + '.npy')
+        if contract.sha(path) != expected[f'{case.name}/{path.name}']['sha256']:
+            raise ValueError(f'fixture checksum mismatch for {path}')
+
+
+def check_primitive(session, device, case, expected, budgets):
+    if case.name == 'activation':
+        names, stage = ('sweep_G', 'sweep_A'), 'A'
+    elif case.name == 'down_cancellation':
+        names, stage = ('S', 'down', 'D'), 'D'
+    else:
+        raise ValueError(f'unknown primitive fixture {case}')
+    check_arrays(case, names, expected)
+    arrays = [np.load(case/(name + '.npy'), allow_pickle=False) for name in names]
+    specs = [TensorType(DType.bfloat16, v.shape, device=DeviceRef.GPU()) for v in arrays[:-1]]
+    with Graph(case.name, input_types=specs) as graph:
+        inputs = [v.tensor for v in graph.inputs]
+        graph.output(silu(inputs[0]) if stage == 'A' else inputs[0] @ inputs[1].T)
+    model = session.load(graph)
+    numerical = contract.numerics()
+    buffers = [Buffer.from_numpy(numerical.bf16_bits(v)).view(DType.bfloat16).to(device) for v in arrays[:-1]]
+    output = model.execute(*buffers)[0]
+    if output.device != device:
+        raise ValueError('unexpected output device')
+    actual = numerical.from_bits(output.to(CPU()).view(DType.uint16).to_numpy())
+    result = numerical.differences(actual, arrays[-1], budgets['operation'][stage])
+    print(json.dumps(dict(case=case.name, stage=stage, **result)), flush=True)
+    return result['failed'] == 0
+
+
+def run_case(session, device, case, rows, mode, models, budgets):
     observe = mode == 'check'
     names = INPUTS + FROZEN if observe else INPUTS
 
@@ -63,7 +95,6 @@ def run_case(session, device, case, rows, mode, models):
     inputs = [Buffer.from_numpy(numerical.bf16_bits(v)).view(DType.bfloat16).to(device) for v in arrays]
     outputs = model.execute(*inputs)
     device.synchronize()
-    budgets = json.loads((repository_root()/'tests/fixtures/mlp/checksums.json').read_text())['specification']['budgets']
     if observe:
         checks = [('N', 'local'), *((s, 'composition') for s in STAGES[1:]),
                   *((s, 'local') for s in STAGES[1:])]
@@ -100,7 +131,7 @@ def run_case(session, device, case, rows, mode, models):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['check', 'final', 'bench', 'trace'])
+    parser.add_argument('mode', choices=['check', 'primitive', 'final', 'bench', 'trace'])
     parser.add_argument('cases', nargs='+', type=Path)
     parser.add_argument('--rows', type=int, help='take this prefix of each fixture')
     args = parser.parse_args()
@@ -117,16 +148,17 @@ def main():
     if hashlib.sha256(archive).hexdigest() != anchor['evidence_sha256']:
         raise ValueError('frozen fixture identity changed')
     expected = json.loads(gzip.decompress(archive))['arrays']
+    budgets = anchor['specification']['budgets']
     for case in args.cases:
-        for name in (*INPUTS, *STAGES):
-            path = case / (name + '.npy')
-            if contract.sha(path) != expected[f'{case.name}/{path.name}']['sha256']:
-                raise ValueError(f'fixture checksum mismatch for {path}')
+        if args.mode == 'primitive':
+            passed &= check_primitive(session, device, case, expected, budgets)
+            continue
+        check_arrays(case, (*INPUTS, *STAGES), expected)
         available = len(np.load(case/'X.npy', mmap_mode='r'))
         rows = args.rows or available
         if not 1 <= rows <= available:
             raise ValueError('invalid fixture prefix')
-        passed &= run_case(session, device, case, rows, args.mode, models)
+        passed &= run_case(session, device, case, rows, args.mode, models, budgets)
     return 0 if passed else 1
 
 
