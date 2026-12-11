@@ -14,15 +14,11 @@ from max.graph import DeviceRef, Graph, TensorType, ops
 
 from . import mlp_contract as contract
 from .._repository import repository_root
+from ..models.qwen2.max_mlp import gated_mlp_stages, silu
 
 INPUTS = ('X', 'norm', 'gate', 'up', 'down')
 STAGES = tuple(contract.BOUNDARIES)
 FROZEN = ('N', 'G', 'U', 'A', 'S', 'D')
-
-
-def silu(value):
-    fp = value.cast(DType.float32)
-    return (fp / (1 + ops.exp(-fp))).cast(DType.bfloat16)
 
 
 def make_graph(shapes, observe):
@@ -30,13 +26,10 @@ def make_graph(shapes, observe):
     with Graph('mlp_observe' if observe else 'mlp_final', input_types=specs) as graph:
         x, weight, gate, up, down, *frozen = (v.tensor for v in graph.inputs)
         n = ops.rms_norm(x, weight, epsilon=1e-6, multiply_before_cast=False)
-        g, u = n @ gate.T, n @ up.T
-        a = silu(g)
-        s = a * u
-        d = s @ down.T
+        g, u, s, d = gated_mlp_stages(n, gate, up, down)
         if observe:
             fn, fg, fu, fa, fs, fd = frozen
-            graph.output(n, g, u, a, s, d, x + d,
+            graph.output(n, g, u, silu(g), s, d, x + d,
                          fn @ gate.T, fn @ up.T, silu(fg), fa * fu, fs @ down.T, x + fd)
         else:
             graph.output(x + d)
