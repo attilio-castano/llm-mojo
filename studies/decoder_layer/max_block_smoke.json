@@ -1,0 +1,54 @@
+{
+  "device": "Apple M4 Pro",
+  "backend": "metal",
+  "max_version": "26.6.0",
+  "mojo_version": "1.1.0",
+  "checkpoint_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "fixture": "checkpoint_0",
+  "rtol": 0.03125,
+  "atol": 0.03125,
+  "source_sha256": "50809f0c8e6467f1c54083942c3533a88354e3c1fc1ff495565053bbf675d5ab",
+  "cache_prefix_preserved": true,
+  "steps": [
+    {
+      "rows": 29,
+      "elements": 25984,
+      "max_abs": 0.0625,
+      "outside_tolerance": 1,
+      "largest_violation": {
+        "row": 11,
+        "column": 483,
+        "actual": -0.2177734375,
+        "reference": -0.263671875
+      },
+      "warm_ms": [
+        5.034959,
+        4.731167,
+        4.839583,
+        4.694125,
+        4.162458
+      ],
+      "median_ms": 4.731167
+    },
+    {
+      "rows": 1,
+      "elements": 896,
+      "max_abs": 0.0078125,
+      "outside_tolerance": 0,
+      "warm_ms": [
+        0.6915,
+        0.686458,
+        0.696458,
+        0.679959,
+        0.45825
+      ],
+      "median_ms": 0.686458
+    }
+  ],
+  "base_commit": "4fa4ac0ebd5f2d23f479141aba891ff34063a62c",
+  "module": "max.nn.transformer.TransformerBlock",
+  "reference": "decoder_layer/checkpoint_0/full_Y",
+  "same_schedule_reference_at_prefill_violation": -0.263671875,
+  "layout": "BF16 hidden [rows,896], intermediate 4864, 14 query heads, 2 KV heads, head dim 64, one 128-slot MAX page",
+  "timing": "Warm host model.execute through device synchronization in ms, inputs and cache metadata resident"
+}

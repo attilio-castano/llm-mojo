@@ -12,6 +12,27 @@ H=896, Nq=14, Nkv=2, D=64. For R new rows and T visible positions, the existing
 cache prefix has T−R rows. Ring24 repeats the block with distinct buffers and two
 sign patterns; it is not a 24-layer decoder benchmark.
 
+## Stock MAX attention on Metal
+
+One compiled `AttentionWithRope` with Qwen2.5-0.5B-Instruct layer-zero weights handles both a 29-token prefill and a one-token append to the same MAX cache page. The module owns Q/K/V projection with biases, rotary embeddings, the cache write, causal grouped-query attention and the output projection. The caller supplies normalized hidden states, row offsets and a page assignment.
+
+Both projected outputs passed checkpoint fixture 17's existing composition tolerance against the pinned Qwen FP32-attention reference. The maximum absolute errors were 0.004395 for prefill and 0.000420 for the appended token. The append preserved the first 29 key/value slots byte for byte and left the unused slots zero.
+
+On the Apple M4 Pro with MAX 26.6.0, the median of five warm calls was 1.93 ms for prefill and 0.36 ms for the cached step. These are standalone layer timings from host execution through Metal synchronization. Inputs, weights and cache metadata were already resident. The stock layer ran through the Python MAX graph API and owned one 128-token cache page. Integrating that cache with the Mojo engine is a separate step. [Samples and run identity](data/max_attention_smoke.json)
+
+The timings are historical. The record names the base checkout `4fa4ac0`
+and hashes the uncommitted probe used for that run. The original script
+is unavailable at that revision. An untimed replay with the probe from
+`7dc982e` reproduced both maximum errors and the cache checks.
+
+With the [checkpoint attention fixtures](../../docs/attention-sublayer.md) prepared, replay the [probe](../../src/llm_mojo/benchmarks/attention_max.py) with the following command.
+If validation has linked the shared synthetic fixtures, pass
+`--fixtures PATH` with the directory containing `17_weight.npy`.
+
+```sh
+uv run --locked python -m llm_mojo.benchmarks.attention_max --no-timing
+```
+
 ## What we learned
 
 All percentages below are reductions in paired, unprofiled whole-block latency

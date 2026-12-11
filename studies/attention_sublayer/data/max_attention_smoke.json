@@ -1,0 +1,39 @@
+{
+  "device": "Apple M4 Pro",
+  "backend": "metal",
+  "max_version": "26.6.0",
+  "mojo_version": "1.1.0",
+  "checkpoint_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "fixture": 17,
+  "source_sha256": "ddab76ad5e048e11e1f2e0969d4348bacdca084efe9852df59a29d33878d472e",
+  "cache_prefix_preserved": true,
+  "steps": [
+    {
+      "rows": 29,
+      "max_abs": 0.00439453125,
+      "warm_ms": [
+        1.949708,
+        1.8345,
+        1.890708,
+        1.927167,
+        1.954292
+      ],
+      "median_ms": 1.927167
+    },
+    {
+      "rows": 1,
+      "max_abs": 0.00041961669921875,
+      "warm_ms": [
+        0.365625,
+        0.358375,
+        0.335125,
+        0.358667,
+        0.360583
+      ],
+      "median_ms": 0.358667
+    }
+  ],
+  "base_commit": "4fa4ac0ebd5f2d23f479141aba891ff34063a62c",
+  "layout": "BF16 input [rows,896], 14 query heads, 2 KV heads, head dim 64; one MAX page [1,2,1,128,2,64]",
+  "timing": "Five warm single-layer calls per step, host execute through Metal device synchronization, milliseconds. Inputs and cache metadata already resident."
+}

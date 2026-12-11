@@ -1,0 +1,75 @@
+{
+  "device": "Apple M4 Pro",
+  "backend": "metal",
+  "max_version": "26.6.0",
+  "mojo_version": "1.1.0",
+  "checkpoint_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "fixture": "checkpoint_0",
+  "rtol": 0.03125,
+  "atol": 0.03125,
+  "source_sha256": "9bfb2048766cce7a0ee210ca92a864f1d61fce3ddff116faf0e93079a6344471",
+  "cache_prefix_preserved": true,
+  "reference": "checkpoint_0/full_Y",
+  "layout": "BF16 [rows,896], intermediate 4864",
+  "mlp_source_sha256": "e304548ec4a84b092818b447ced5a8f5d34cc9deabc3b0558eda595cfbf7dfc6",
+  "steps": [
+    {
+      "phase": "prefill",
+      "stock_vs_fixture": {
+        "rows": 29,
+        "elements": 25984,
+        "max_abs": 0.0625,
+        "outside_tolerance": 1,
+        "largest_violation": {
+          "row": 11,
+          "column": 483,
+          "actual": -0.2177734375,
+          "reference": -0.263671875
+        }
+      },
+      "graph_vs_fixture": {
+        "rows": 29,
+        "elements": 25984,
+        "max_abs": 0.0625,
+        "outside_tolerance": 1,
+        "largest_violation": {
+          "row": 11,
+          "column": 483,
+          "actual": -0.2177734375,
+          "reference": -0.263671875
+        }
+      },
+      "graph_vs_stock": {
+        "rows": 29,
+        "elements": 25984,
+        "max_abs": 0.0,
+        "outside_tolerance": 0,
+        "bitwise_unequal_elements": 0
+      },
+      "shared_kv_page_sha256": "41ef160f8f12a9c7c488efcffeecf7be102d2977bdea02716da6df2a682fd86f"
+    },
+    {
+      "phase": "cached_follow_up",
+      "stock_vs_fixture": {
+        "rows": 1,
+        "elements": 896,
+        "max_abs": 0.0078125,
+        "outside_tolerance": 0
+      },
+      "graph_vs_fixture": {
+        "rows": 1,
+        "elements": 896,
+        "max_abs": 0.0078125,
+        "outside_tolerance": 0
+      },
+      "graph_vs_stock": {
+        "rows": 1,
+        "elements": 896,
+        "max_abs": 0.0,
+        "outside_tolerance": 0,
+        "bitwise_unequal_elements": 0
+      },
+      "shared_kv_page_sha256": "013488d42abc75f0ef2f103d5f2b890356eefd316fccfb6dcd079feb11a369eb"
+    }
+  ]
+}
