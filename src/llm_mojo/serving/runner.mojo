@@ -7,7 +7,7 @@ their model. The scripted runner is a lifecycle oracle, not numerical or GPU
 evidence.
 """
 from llm_mojo.serving.batch import StepBatch
-from llm_mojo.serving.kv_pool import KVPool
+from llm_mojo.serving.kv_pool import KVPages, KVPool, NativeKVStorage, PageStorage
 
 
 trait EngineClock(Movable):
@@ -16,11 +16,13 @@ trait EngineClock(Movable):
 
 
 trait ModelRunner(EngineClock):
+    comptime Storage: PageStorage = NativeKVStorage
+
     def prefix_cache_identity(self) -> String:
         """Empty unless this runner explicitly qualifies synchronous prefix reuse."""
         return ""
 
-    def execute(mut self, batch: StepBatch, mut kv: KVPool) raises -> List[Int]:
+    def execute(mut self, batch: StepBatch, mut kv: KVPages[Self.Storage]) raises -> List[Int]:
         ...
 
 

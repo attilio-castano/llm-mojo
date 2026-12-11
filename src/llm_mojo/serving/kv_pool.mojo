@@ -1,14 +1,14 @@
-"""KV storage owned outside the model: one block-major allocation and its written slots.
+"""KV page backing and the written-slot ledger shared with the block manager.
 
-Pool[block, layer, kv, slot, head, dim] in BF16, or Pool[block, layer, kv, head,
+Native storage uses Pool[block, layer, kv, slot, head, dim] in BF16, or Pool[block, layer, kv, head,
 slot, dim] when head_major; kernels/paged_kv.mojo maps a row to its offset. A
 block holds block_size consecutive positions of one sequence in every layer,
 and `written` counts the slots of each block whose writes, in all layers, have
 been enqueued. The model checks each step against those counts and advances
 them; the pool itself submits no work except its allocation.
 
-The pool knows no model: its geometry below the block comes from the model it
-serves, such as `QwenModel.kv_geometry()`.
+An external runner can supply its own allocation and physical layout. EngineCore
+uses block IDs and written lengths, so it never needs to reinterpret the backing.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -27,45 +27,56 @@ struct KVGeometry(ImplicitlyCopyable, Movable):
         return not self == other
 
 
-struct KVPool(Movable):
+comptime NativeKVStorage = DeviceBuffer[DType.bfloat16]
+comptime PageStorage = Movable & Deinitable
+
+
+struct KVPages[Storage: PageStorage](Movable):
+    """Physical backing and the single written-length ledger used by EngineCore."""
     var blocks: Int
     var block_size: Int
     var geometry: KVGeometry
     var head_major: Bool
-    var storage: DeviceBuffer[DType.bfloat16]
+    var storage: Self.Storage
     var written: List[Int]
 
-    def __init__(out self, ctx: DeviceContext, blocks: Int, block_size: Int, geometry: KVGeometry,
-                 head_major: Bool = False) raises:
-        if (blocks < 1 or block_size < 1 or block_size > 4096 or geometry.layers < 1
-                or geometry.kv_heads < 1 or geometry.head_dim < 1):
-            raise Error("invalid KV pool geometry")
+    def __init__(out self: KVPages[NativeKVStorage], ctx: DeviceContext, blocks: Int, block_size: Int,
+                 geometry: KVGeometry, head_major: Bool = False) raises:
+        _check_geometry(blocks, block_size, geometry)
+        var elements = blocks * block_size * geometry.layers * 2 * geometry.kv_heads * geometry.head_dim
+        self = KVPages[NativeKVStorage](ctx.enqueue_create_buffer[DType.bfloat16](elements),
+                                        blocks, block_size, geometry, head_major)
+
+    def __init__(out self, var storage: Self.Storage, blocks: Int, block_size: Int,
+                 geometry: KVGeometry, head_major: Bool = False) raises:
+        _check_geometry(blocks, block_size, geometry)
+        comptime if Self.Storage == NativeKVStorage:
+            var elements = blocks * block_size * geometry.layers * 2 * geometry.kv_heads * geometry.head_dim
+            if len(rebind[NativeKVStorage](storage)) != elements:
+                raise Error("native KV storage extent disagrees with its geometry")
         self.blocks = blocks
         self.block_size = block_size
         self.geometry = geometry
         self.head_major = head_major
-        var region = block_size * geometry.kv_heads * geometry.head_dim
-        self.storage = ctx.enqueue_create_buffer[DType.bfloat16](blocks * geometry.layers * 2 * region)
-        self.written = List[Int](capacity=blocks)
-        for _ in range(blocks):
-            self.written.append(0)
+        self.storage = storage^
+        self.written = List[Int](length=blocks, fill=0)
 
     def region(self) -> Int:
         """Elements of one block's K or V in one layer."""
         return self.block_size * self.geometry.kv_heads * self.geometry.head_dim
 
-    def key_offset(self, block: Int, layer: Int) raises -> Int:
+    def key_offset(self, block: Int, layer: Int) raises -> Int where Self.Storage == NativeKVStorage:
         """Element offset of a block's K in one layer; its V follows directly."""
         if block < 0 or block >= self.blocks or layer < 0 or layer >= self.geometry.layers:
             raise Error("KV pool view out of range")
         return 2 * (block * self.geometry.layers + layer) * self.region()
 
-    def view(self, block: Int, layer: Int, kv: Int) raises -> DeviceBuffer[DType.bfloat16]:
+    def view(self, block: Int, layer: Int, kv: Int) raises -> NativeKVStorage where Self.Storage == NativeKVStorage:
         """A block's K (kv 0) or V (kv 1) in one layer, for diagnostics and tests."""
         if kv < 0 or kv > 1:
             raise Error("KV pool view out of range")
-        return self.storage.create_sub_buffer[DType.bfloat16](self.key_offset(block, layer) + kv * self.region(),
-                                                             self.region())
+        var offset = self.key_offset(block, layer) + kv * self.region()
+        return rebind[NativeKVStorage](self.storage).create_sub_buffer[DType.bfloat16](offset, self.region())
 
     def length(self, block: Int) raises -> Int:
         """Slots of a block whose writes have been enqueued."""
@@ -98,13 +109,13 @@ struct KVPool(Movable):
         for b in range(len(table)):
             self.written[table[b]] = counts[b]
 
-    def reset(mut self, ctx: DeviceContext) raises:
+    def reset(mut self, ctx: DeviceContext) raises where Self.Storage == NativeKVStorage:
         """Finish pending use, then make every slot of every block logically absent."""
         ctx.synchronize()
         for block in range(self.blocks):
             self.written[block] = 0
 
-    def relayout(mut self, ctx: DeviceContext, block_size: Int, head_major: Bool) raises:
+    def relayout(mut self, ctx: DeviceContext, block_size: Int, head_major: Bool) raises where Self.Storage == NativeKVStorage:
         """Hold the same storage in blocks of `block_size` slots, in the given order within a block.
 
         Pending use finishes first, and every block becomes empty: the bytes stay,
@@ -119,3 +130,12 @@ struct KVPool(Movable):
         self.block_size = block_size
         self.head_major = head_major
         self.written = List[Int](length=self.blocks, fill=0)
+
+
+comptime KVPool = KVPages[NativeKVStorage]
+
+
+def _check_geometry(blocks: Int, block_size: Int, geometry: KVGeometry) raises:
+    if (blocks < 1 or block_size < 1 or block_size > 4096 or geometry.layers < 1
+            or geometry.kv_heads < 1 or geometry.head_dim < 1):
+        raise Error("invalid KV pool geometry")
