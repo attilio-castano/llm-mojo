@@ -12,6 +12,9 @@ uv run llm-mojo setup
 uv run llm-mojo setup --check
 uv run llm-mojo models list
 uv run llm-mojo chat
+uv run --locked --extra max-chat llm-mojo chat --backend max
+uv run --locked --extra max-chat llm-mojo chat --backend max --engine --mode mojo-activation --prefix-cache
+uv run --locked --extra max-chat llm-mojo batch --mode graph-mlp 'Say hello in Italian.' 'Say hello in Spanish.'
 uv run --locked llm-mojo chat --engine
 uv run --locked llm-mojo chat --engine --prefix-cache
 uv run --locked llm-mojo chat --engine --async-stepping
@@ -43,14 +46,41 @@ never download assets. `models list` reports capabilities and store, link, table
 binary and device state; it does not prepare or compile anything. Checksum
 verification reads the model weights.
 
-The supported application model is `qwen2.5-0.5b-instruct`, with BF16 storage,
-Metal, batch one and 4096-token capacity. These are implementation constraints.
+The supported application model is `qwen2.5-0.5b-instruct`, with BF16 storage
+on Metal and 4096-token capacity. Interactive chat serves one conversation.
 A model name or preset cannot grant another architecture, dtype, backend or
 context capacity. Generation consumes raw text; chat applies Qwen's plain
 system/user/assistant template. Generation requires exactly one prompt source; an
 empty prompt is rejected.
 
-Chat defaults to the direct Fast session. Without `--async-stepping`, `chat --engine`
+`chat --backend max` loads Modular's stock Qwen2 model from the shared
+checkpoint and streams greedy replies on Metal. The optional `max-chat` extra
+installs the pipeline dependencies. One conversation keeps its exact token IDs
+and paged KV cache between turns. Type `/stats` after a reply to see how many
+prompt tokens were reused and how many were processed. `/reset` starts over
+with the selected system message. The MAX adapter accepts `--system-file`,
+`--max-new-tokens` and `--chunk-rows`.
+
+`chat --backend max --engine` uses the same Mojo tokenizer, chat session,
+EngineCore scheduler and block manager as native engine chat. MAX compiles
+the model and keeps its KV buffer on the GPU. The default `--mode stock` uses
+Modular's Qwen2 graph. `graph-mlp` substitutes our three projections and gated
+activation in all decoder blocks. `mojo-activation` implements that gate with
+a Mojo custom op. All three support `--report PATH` and `--prefix-cache`.
+With prefix caching enabled, the engine reuses complete matching 128-token
+pages and computes the remaining suffix. Use `/stats` to see the counts and
+`/reset` to drop the conversation and its cached pages.
+
+`batch` runs independent chat prompts through the same synchronous MAX runner.
+Each positional argument is one conversation with a shared system message.
+It accepts the same three modes, `--system-file`, `--preset`,
+`--max-new-tokens` per request and `--chunk-rows` as the total token budget
+per scheduler step. Requests share 32 pages. The scheduler admits a request
+when its prompt and reply reservation fit. Each completion writes one JSON
+line with `request_id` (zero-based input index), `reply`, `token_ids`
+(including a generated stop token) and `finish_reason`.
+
+Chat defaults to the direct native Fast session. Without `--async-stepping`, `chat --backend mojo --engine`
 selects the synchronous reference EngineCore adapter, using configuration 27 for
 every call. It keeps weights resident, retains exact conversation token IDs and,
 by default, recomputes the complete history each turn. `--prefix-cache` retains
@@ -194,7 +224,15 @@ historical source identity requires checking out the recorded commit.
 | `validation/` | Numerical acceptance, source receipts and repository validation |
 | `benchmarks/` | Measurement protocols, qualification and retained evidence readers |
 
-Python finishes preparation before native inference. Chat replaces the launcher
+The MAX runner calls the pinned Python pipeline API in process. The opt-in
+Metal tests cover graph construction, independently decoded batch replies,
+and cached chat across a KV page boundary:
+
+```sh
+LLM_MOJO_TEST_MAX_CHAT=1 uv run --locked --extra max-chat python -m unittest discover -s tests -p test_max_chat.py
+```
+
+For the native backend, Python finishes preparation before Mojo inference. Mojo chat replaces the launcher
 process so terminal interruption still reaches the native session directly.
 Generation uses a native child and a temporary UTF-8 prompt snapshot. The build
 cache follows absolute local Mojo imports and package initializers plus `uv.lock`;

@@ -278,16 +278,20 @@ most one multi-row prefill sequence.
 The implemented `ModelRunner` interface has `execute(batch, kv) -> List[Int]`
 and `now_ns()`. Execution returns tokens in `logits_rows` order and completes
 before cache ownership can change. `EngineCore` records timings in `EngineStep`.
-Two implementations share this interface:
+The scheduler uses this interface with several runners:
 
 - `QwenRunner` executes synchronously on Metal with reference configuration 27
   by default. The optional Fast study selects 26 for eligible steps and 27
   otherwise; its measured result leaves the default unchanged.
+- `MaxEngineRunner` executes one compiled Qwen step on Metal. The engine
+  manages logical extents on resident 128-token MAX pages through
+  `KVPages[Runner.Storage]`. Interactive chat and local multi-request batches
+  use this runner. See the [full-model comparison](../studies/model_generation/chat.md#mojo-enginecore-with-compiled-max-models).
 - `SimulatedRunner` advances a virtual clock using configured synthetic fixed,
   per-token and per-position costs, and returns a deterministic token script.
   It does not consume the fitted hardware policy.
 
-The scheduler, KV manager and EngineCore are the same code in both. The
+The scheduler, KV manager and EngineCore are shared by these runners. The
 simulator explores policies quickly; hardware measurements confirm them.
 
 The optional `AsyncModelRunner` adds

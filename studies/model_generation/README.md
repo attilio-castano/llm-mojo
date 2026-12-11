@@ -23,7 +23,9 @@ reproduction commands.
 | Study | Status | What it establishes |
 | --- | --- | --- |
 | [Fast runtime](runtime.md) | Current | All 24 layers, native generation, the eleven measured multi-row configuration cells and HF numerical diagnostics |
+| [MAX matmul in resident chat prefill](max-prefill.md) | Diagnostic | Opt-in 24-layer MLP comparison at 17, 257 and 1,024 prompt tokens, with first-token latency and full final logits |
 | [Terminal chat](chat.md) | Current | Session state, exact token history, persistent caches, controls and measured cache reuse |
+| [Mojo EngineCore with compiled MAX models](chat.md#mojo-enginecore-with-compiled-max-models) | Current | Interactive chat and local batches with resident MAX pages, three full-model MLP choices, and exact logits on scheduler-built steps |
 | [Engine core](engine-core.md) | Current | Mixed reference execution, incremental admission and optional [lifetime reservation](engine-core.md#lifetime-reservation-admission-bounded-successor-study); retained synchronous studies bound pressure and budgeting behavior; optional [async stepping](engine-async-evidence/README.md) has accepted numerical/lifecycle evidence and a bounded 24-run comparison with an inconclusive offline speed verdict |
 | [Residual/RMSNorm alone and composed](residual-norm.md) | Promoted | Current single-row decode route: configuration 26 with GPU argmax, buffer swapping and residual/RMSNorm fusion; retained MAX 26.5 / Mojo 1.0 measurements found 17.1–24.5% lower latency and 107–115 tokens/s |
 | [Combined QKV and activation fusion](combined-fusion.md) | Promoted | Configuration 26, the decode configuration: 16.9–19.4% lower latency with exact outputs and cache storage |

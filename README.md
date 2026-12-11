@@ -53,8 +53,12 @@ pay off stay in the record alongside the ones that did, with the reason.
   Optional `chat --engine --prefix-cache` retains immutable full KV blocks for
   later requests, with exact prefix identity and idle eviction. It uses the
   synchronous reference runner; the [prefix study](studies/model_generation/engine-core.md#prefix-caching-retained-bounded-results)
-  separates numerical qualification from measured reuse. The multi-request
-  frontend remains in the [serving plan](docs/serving-plan.md).
+  separates numerical qualification from measured reuse.
+- **A compiled model behind the same scheduler.** EngineCore also runs Qwen through
+  MAX on Metal. Mojo batches the requests and manages page ownership. MAX owns
+  the resident KV allocation. Both interactive chat and the local multi-request
+  command can use the stock model, our graph MLP, or our Mojo gated activation
+  in all 24 blocks. See the [integration fixture](studies/model_generation/chat.md#mojo-enginecore-with-compiled-max-models).
 - **Open questions.** For one conversation, submitting GPU work limits speed
   more than arithmetic does. Long prompts are slow to start. And whether building
   the same cache in different chunk sizes can give identical results is not yet
@@ -73,8 +77,16 @@ uv run llm-mojo setup
 uv run llm-mojo chat
 ```
 
-The optional engine adapter recomputes complete history each turn. Select its
-asynchronous reference runner with:
+To use the Mojo scheduler with MAX, choose a compiled model and enable reuse
+of full 128-token pages between turns. Type `/stats` after a reply to see the
+reuse count. The batch command accepts one independent chat prompt per argument.
+
+```sh
+uv run --locked --extra max-chat llm-mojo chat --backend max --engine --mode mojo-activation --prefix-cache
+uv run --locked --extra max-chat llm-mojo batch --mode graph-mlp 'Say hello in Italian.' 'Say hello in Spanish.'
+```
+
+To use the native asynchronous reference runner:
 
 ```sh
 uv run --locked llm-mojo chat --engine --async-stepping
