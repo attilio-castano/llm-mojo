@@ -34,7 +34,7 @@ def prefix_turn_report[Runner: EngineChatRunner](mut events: String, turn: Int,
     events += "kv_private"+prefix+String(session.engine.private_blocks())+"\t0\n"
 
 
-def _run[Runner: EngineChatRunner, ASYNC: Bool, PREFIX: Bool = False](args: List[String]) raises:
+def _run[Runner: EngineChatRunner, ASYNC: Bool, PREFIX: Bool = False](args: List[String], route: String = "reference-27") raises:
     comptime Session = EngineChatSession[Runner]
     var maximum = Int(args[3])
     var chunk = Int(args[4])
@@ -51,15 +51,16 @@ def _run[Runner: EngineChatRunner, ASYNC: Bool, PREFIX: Bool = False](args: List
     if args[5].byte_length()>0:
         system = String(from_utf8=open(args[5],"r").read_bytes())
     var session = Session(args[1],tokenizer,work,system,chunk,prefix_caching=PREFIX)
-    print("Ready — engine reference", "async" if ASYNC else "sync", "on",
+    print("Ready — engine", "reference" if route == "reference-27" else route, "async" if ASYNC else "sync", "on",
           session.runner.chat_device_name(),"/",session.runner.chat_device_api(),flush=True)
-    print("/reset: new conversation · /exit: quit · Ctrl-C: stop reply or clear input",flush=True)
+    print("/reset: new conversation · /stats: last turn · /exit: quit · Ctrl-C: stop reply or clear input",flush=True)
     if observed:
         events += "load\t0\t0\t"+session.runner.chat_device_name()+"/"+session.runner.chat_device_api()+"\t"+String(now()-started)+"\n"
     if observed:
-        events += "engine_mode\t0\t0\t" + ("reference-27/prefix-cache-v1" if PREFIX else
-            "reference-27/async-two-context/recompute-history" if ASYNC else "reference-27/recompute-history") + "\t0\n"
+        events += "engine_mode\t0\t0\t" + route + ("/prefix-cache-v1" if PREFIX else
+            "/async-two-context/recompute-history" if ASYNC else "/recompute-history") + "\t0\n"
     var turn = 0
+    var have_stats = False
     var bytes = List[UInt8]()
     while True:
         print("\nYou: ",end="",flush=True)
@@ -82,9 +83,17 @@ def _run[Runner: EngineChatRunner, ASYNC: Bool, PREFIX: Bool = False](args: List
             break
         if message == "/reset":
             session.reset()
+            have_stats = False
             if observed:
                 events += "reset\t"+String(turn)+"\t0\t0\t0\n"
             print("Conversation reset.",flush=True)
+            continue
+        if message == "/stats":
+            if have_stats:
+                print("Last turn:",session.turn_prompt_rows,"prompt tokens,",session.turn_cache_hit_tokens,
+                      "cached tokens,",session.turn_rows,"submitted rows,",session.turn_steps,"engine steps.",flush=True)
+            else:
+                print("No completed turn.",flush=True)
             continue
         if message.byte_length()==0:
             continue
@@ -159,6 +168,7 @@ def _run[Runner: EngineChatRunner, ASYNC: Bool, PREFIX: Bool = False](args: List
         elif session.history.reason == "interrupted":
             print("[Reply stopped]",flush=True)
         session.check_drained()
+        have_stats = True
         if observed:
             var written = 0
             for count in session.kv.written:
