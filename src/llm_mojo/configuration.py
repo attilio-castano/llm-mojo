@@ -25,6 +25,7 @@ class ModeConfig:
 
 @dataclass
 class WorkloadConfig:
+    backend: str = 'mojo'
     engine: bool = False
     async_steps: bool = False
     prefix_cache: bool = False
@@ -65,11 +66,14 @@ BENCH_PRESETS = {'core': BenchConfig(),
                  'attention': BenchConfig(studies=['gqa_decode', 'gqa_prefill'])}
 
 
+MAX_ENGINE_MODES = ('stock', 'graph-mlp', 'mojo-activation')
+
+
 def _register():
     store = ConfigStore.instance()
     store.store(name='llm_run', node=RunConfig)
     store.store(group='model', name=MODEL, node=ModelConfig)
-    for name in (*GENERATION_MODES, 'reference'):
+    for name in (*GENERATION_MODES, 'reference', *MAX_ENGINE_MODES):
         store.store(group='mode', name=name, node=ModeConfig(name=name))
     for name, node in WORKLOADS.items():
         store.store(group='workload', name=name, node=node)
@@ -81,13 +85,19 @@ _register()
 
 
 def resolve_run(command, *, preset='interactive', model=None, mode=None, engine=False,
-                async_steps=False, prefix_cache=False, **options):
+                async_steps=False, prefix_cache=False, backend='mojo', **options):
     if command not in ('chat', 'generate'):
         raise ValueError('unknown application command')
     if preset not in WORKLOADS:
         raise ValueError('unknown workload preset: ' + preset)
     if model is not None and model != MODEL:
         raise ValueError('unsupported model: ' + model)
+    if backend not in ('mojo', 'max') or (backend == 'max' and command != 'chat'):
+        raise ValueError('use --backend mojo or chat --backend max')
+    if backend == 'max' and (async_steps or options.get('prepared') is not None):
+        raise ValueError('--async-stepping and --prepared require the Mojo backend')
+    if backend == 'max' and not engine and options.get('report') is not None:
+        raise ValueError('--report with the MAX backend requires --engine')
     if type(engine) is not bool or (command != 'chat' and engine):
         raise ValueError('engine is an optional chat mode')
     if type(async_steps) is not bool or (async_steps and (command != 'chat' or not engine)):
@@ -98,12 +108,15 @@ def resolve_run(command, *, preset='interactive', model=None, mode=None, engine=
         raise ValueError('prefix caching requires synchronous engine stepping')
     modes = GENERATION_MODES if command == 'generate' else (('reference',) if engine else (APPLICATION_MODE,))
     default_mode = 'reference' if engine else APPLICATION_MODE
+    if backend == 'max':
+        modes, default_mode = MAX_ENGINE_MODES if engine else ('stock',), 'stock'
     if mode is not None and mode not in modes:
         raise ValueError(f'unsupported {command} mode: {mode}; supported: ' + ', '.join(modes))
     with initialize(version_base='1.3', config_path=None):
         cfg = compose(config_name='llm_run', overrides=['workload=' + preset, 'mode=' + (mode or default_mode)])
     result = OmegaConf.to_object(cfg)
     w = result.workload
+    w.backend = backend
     w.engine = engine
     w.async_steps = async_steps
     w.prefix_cache = prefix_cache
@@ -127,7 +140,8 @@ def resolve_run(command, *, preset='interactive', model=None, mode=None, engine=
         raise ValueError('plain-text generation does not apply a system message')
     if w.prompt is not None and w.prompt_file is not None:
         raise ValueError('use exactly one of --prompt and --prompt-file')
-    w.prepared = str(Path(w.prepared).resolve() if w.prepared else prepared_directory())
+    if backend == 'mojo':
+        w.prepared = str(Path(w.prepared).resolve() if w.prepared else prepared_directory())
     for key in ('prompt_file', 'system_file', 'report'):
         if getattr(w, key) is not None:
             setattr(w, key, str(Path(getattr(w, key)).resolve()))

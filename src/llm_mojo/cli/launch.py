@@ -26,7 +26,11 @@ def prepare_launch(config, command, native_command=None):
     sidecar = report_paths(w.report)
     if w.system_file is not None:
         Path(w.system_file).read_text(encoding='utf-8')
-    prepared, _ = verify_prepared(Path(w.prepared))
+    if w.backend == 'max':
+        model_source = config.mode.name  # MAX loads the pinned safetensors in the native process.
+    else:
+        prepared, _ = verify_prepared(Path(w.prepared))
+        model_source = str(prepared)
     tables = ensure_prepared(download=False)
     entry = native_command or command
     binary = ensure_binary(entry, f'src/llm_mojo/cli/{entry}_cli.mojo')
@@ -35,16 +39,39 @@ def prepare_launch(config, command, native_command=None):
         with sidecar.open('x') as output:
             json.dump(dict(command=command, configuration=resolved_dict(config)), output, indent=2)
             output.write('\n')
-    return binary, str(prepared), str(tables)
+    return binary, model_source, str(tables)
+
+
+def max_chat_entrypoint():
+    try:
+        from llm_mojo.models.qwen2.max_chat import run_chat
+    except ModuleNotFoundError as error:
+        raise RuntimeError('Install the MAX chat dependencies with uv sync --locked --extra max-chat '
+                           f'(missing {error.name}).') from error
+    return run_chat
 
 
 def launch_chat(config):
-    binary, prepared, tables = prepare_launch(config, 'chat', 'chat_engine' if config.workload.engine else None)
     w = config.workload
+    entry = 'chat_engine' if w.engine else 'chat'
+    if w.backend == 'max':
+        run_chat = max_chat_entrypoint()
+        if not w.engine:
+            return run_chat(w)
+        entry = 'chat_max_engine'
+    binary, model_source, tables = prepare_launch(config, 'chat', entry)
     # Preserve the foreground process group; Mojo consumes SIGINT synchronously.
-    os.execv(binary, [str(binary), prepared, tables, str(w.max_new_tokens), str(w.chunk_rows),
+    os.execv(binary, [str(binary), model_source, tables, str(w.max_new_tokens), str(w.chunk_rows),
                      w.system_file or '', w.report or '',
                      *(['async'] if w.async_steps else ['prefix-cache'] if w.prefix_cache else [])])
+
+
+def launch_batch(config, prompts):
+    max_chat_entrypoint()
+    binary, mode, tables = prepare_launch(config, 'batch', 'batch_max_engine')
+    w = config.workload
+    os.execv(binary, [str(binary), mode, tables, str(w.max_new_tokens), str(w.chunk_rows),
+                      w.system_file or '', *prompts])
 
 
 def launch_generate(config):

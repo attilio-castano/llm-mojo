@@ -5,7 +5,7 @@ from llm_mojo.models.qwen2.model import ForwardRoute, QwenModel, VOCABULARY
 from llm_mojo.models.qwen2.plan import KV_BLOCK_SIZE, DECODE_PROJECTION, MEASURED_DEVICE, configured_plan
 from llm_mojo.runtime.clock import now
 from llm_mojo.serving.batch import StepBatch
-from llm_mojo.serving.kv_pool import KVPool
+from llm_mojo.serving.kv_pool import KVPages, KVPool
 from llm_mojo.serving.runner import AsyncModelRunner, ModelRunner
 from llm_mojo.serving.engine import EngineCore, EngineStep
 
@@ -30,7 +30,7 @@ trait EngineChatRunner(ModelRunner, Deinitable):
     def create_chat_runner(prepared: String, capacity: Int, chunk_rows: Int) raises -> Self:
         ...
 
-    def create_chat_kv(self, capacity: Int) raises -> KVPool:
+    def create_chat_kv(self, capacity: Int) raises -> KVPages[Self.Storage]:
         ...
 
     def chat_valid(self) -> Bool:
@@ -54,7 +54,7 @@ trait EngineChatRunner(ModelRunner, Deinitable):
     def chat_async(self) -> Bool:
         return False
 
-    def chat_step(mut self, mut engine: EngineCore, mut kv: KVPool) raises -> EngineStep:
+    def chat_step(mut self, mut engine: EngineCore, mut kv: KVPages[Self.Storage]) raises -> EngineStep:
         return engine.step(self,kv)
 
 
@@ -146,7 +146,7 @@ struct QwenAsyncSlot(Movable):
         self.ticket = -1
         self.samples = 0
         self.pending = False
-        self.route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0)
+        self.route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0, 0)
 
 
 struct QwenAsyncRunner(EngineChatRunner, AsyncModelRunner):
@@ -245,7 +245,7 @@ struct QwenAsyncRunner(EngineChatRunner, AsyncModelRunner):
         for bank in range(2):
             self.slots[bank].ticket = -1
             self.slots[bank].samples = 0
-            self.slots[bank].route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0)
+            self.slots[bank].route = ForwardRoute(-1,0,0,0,0,0,0,False,False,0,0, 0)
         self.origin_ns = Int(now())
 
     def pending(self) -> Int:

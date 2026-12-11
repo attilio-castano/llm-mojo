@@ -11,13 +11,17 @@ from .._repository import repository_root
 OPERATION = 'mlp'
 PROJECTION_MAPPINGS = {0:(0,0), 1:(1,0), 2:(2,0), 3:(3,0),
                        4:(0,1), 5:(0,2), 6:(0,3), 7:(2,2)}
-VARIANTS = set(range(19))
+MAX_MATMUL = 20
+DECODE_ONLY = range(8, 19)
+VARIANTS = set(range(19)) | {MAX_MATMUL}
 ENTRYPOINTS = {f'mlp_{v}':'enqueue_mlp_apple_gpu' for v in VARIANTS}
 TILES = {0:'rowwise',1:'MMA 8x16',2:'MMA 16x16',3:'MMA 8x32'}
 NAMES = {v:f'gate/up {TILES[g]}; down {TILES[d]}' for v,(g,d) in PROJECTION_MAPPINGS.items()}
 NAMES.update({8:'combined gate/up launch', 9:'separate two-output gate/up', 10:'combined two-output gate/up', 11:'cooperative down G2', 12:'cooperative down G4'})
 for v in range(13,19):
     NAMES[v] = NAMES[8+(v-13)//2] + '; ' + NAMES[11+(v-13)%2]
+
+NAMES[MAX_MATMUL] = 'MAX matmul gate/up/down'
 
 def stages(variant):
     gate = 8+(variant-13)//2 if variant >= 13 else variant
@@ -94,7 +98,7 @@ def check(address, name, count, composed):
 def specification(variant, rows):
     if type(variant) is not int or variant not in VARIANTS or type(rows) is not int or not 1 <= rows <= 4096:
         raise ValueError('invalid MLP profile shape/variant')
-    if variant >= 8 and rows != 1:
+    if variant in DECODE_ONLY and rows != 1:
         raise ValueError('MLP decode mapping requires one row')
     return dict(profile_rows=rows,hidden_size=896,intermediate_size=4864,
                 profile_workload=f'mlp-r{rows}-v{variant}',dispatches_per_iteration=len(stages(variant)))

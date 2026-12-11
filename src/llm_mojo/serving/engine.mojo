@@ -16,7 +16,7 @@ from std.math import ceildiv
 from llm_mojo.serving.batch import StepBatch
 from llm_mojo.serving.blocks import BlockManager, REGISTERED, PARTIAL, COMPLETE
 from llm_mojo.serving.prefix_cache import PrefixCache, PrefixCacheEvent
-from llm_mojo.serving.kv_pool import KVPool
+from llm_mojo.serving.kv_pool import KVPages, KVPool, PageStorage
 from llm_mojo.serving.runner import EngineClock, ModelRunner, AsyncModelRunner
 
 comptime WAITING = 0
@@ -507,7 +507,7 @@ struct EngineCore(Movable):
                 or token_budget < 1 or token_budget > 4096 or max_sequences < 1 or max_sequences > 64
                 or max_requests < 1 or watermark_blocks < 0 or watermark_blocks > blocks
                 or active_prefill_cap < 0 or active_prefill_cap > 4096
-                or (prefix_caching and (block_size != 32 or prefix_namespace.byte_length() == 0))
+                or (prefix_caching and ((block_size != 32 and block_size != 128) or prefix_namespace.byte_length() == 0))
                 or (adaptive_prefill and (not prefix_caching or not mixed_prefill
                     or not reserve_lifetime or active_prefill_cap != 0))
                 or (frequency_prefill and (not prefix_caching or not mixed_prefill
@@ -566,11 +566,11 @@ struct EngineCore(Movable):
                 total += 1
         return total
 
-    def _clear_blocks(mut self, mut kv: KVPool, cleared: List[Int]) raises:
+    def _clear_blocks[S: PageStorage](mut self, mut kv: KVPages[S], cleared: List[Int]) raises:
         for block in cleared:
             kv.truncate(block, 0)
 
-    def clear_cache(mut self, mut kv: KVPool) raises -> List[PrefixCacheEvent]:
+    def clear_cache[S: PageStorage](mut self, mut kv: KVPages[S]) raises -> List[PrefixCacheEvent]:
         """Clear a drained cache, including after failure, preserving its event log."""
         if (self.live() != 0 or self.pending_steps() != 0
                 or kv.blocks != self.blocks.blocks or kv.block_size != self.blocks.block_size):
@@ -652,14 +652,14 @@ struct EngineCore(Movable):
     def _peak_extent(self, index: Int) -> Int:
         return _peak_kv_extent(self.requests[index].prompt_length, self.requests[index].maximum)
 
-    def _release(mut self, index: Int, mut kv: KVPool) raises:
+    def _release[S: PageStorage](mut self, index: Int, mut kv: KVPages[S]) raises:
         if self._held(index):
             var sequence = self.requests[index].sequence
             var cleared = self.blocks.detach(sequence)
             self._clear_blocks(kv, cleared)
             self.requests[index].sequence = -1
 
-    def _finish(mut self, index: Int, reason: String, mut kv: KVPool, mut record: EngineStep, at_ns: Int) raises:
+    def _finish[S: PageStorage](mut self, index: Int, reason: String, mut kv: KVPages[S], mut record: EngineStep, at_ns: Int) raises:
         if self.requests[index].state == FINISHED or self.requests[index].state == DRAINING:
             return
         # A stop/abort can be known while its successor still uses these blocks.
@@ -681,7 +681,7 @@ struct EngineCore(Movable):
         if reason == "abort":
             record.aborted += 1
 
-    def _preempt(mut self, index: Int, mut kv: KVPool, mut record: EngineStep) raises:
+    def _preempt[S: PageStorage](mut self, index: Int, mut kv: KVPages[S], mut record: EngineStep) raises:
         if self.requests[index].pending_uses > 0:
             raise Error("cannot preempt an outstanding asynchronous KV owner")
         self._release(index, kv)
@@ -702,8 +702,8 @@ struct EngineCore(Movable):
                 index = i
         return index
 
-    def _make_room(mut self, index: Int, length: Int, selected: List[Int],
-                   mut kv: KVPool, mut record: EngineStep) raises -> Bool:
+    def _make_room[S: PageStorage](mut self, index: Int, length: Int, selected: List[Int],
+                   mut kv: KVPages[S], mut record: EngineStep) raises -> Bool:
         if self.reserve_lifetime:
             # Admission already owns every future block. Growing the written
             # extent cannot evict another owner or require a new allocation.
@@ -1010,8 +1010,8 @@ struct EngineCore(Movable):
                 eligible, applied, reason))
         return chosen
 
-    def _schedule_prefill[Runner: EngineClock](mut self, budget: Int, mut selected: List[Int], mut counts: List[Int],
-                          mut runner: Runner, mut kv: KVPool, mut record: EngineStep) raises -> Bool:
+    def _schedule_prefill[Runner: EngineClock, S: PageStorage](mut self, budget: Int, mut selected: List[Int], mut counts: List[Int],
+                          mut runner: Runner, mut kv: KVPages[S], mut record: EngineStep) raises -> Bool:
         if budget < 1 or len(selected) == self.max_sequences:
             return False
         var index = self._oldest(PREFILL, List[Int]())
@@ -1124,7 +1124,7 @@ struct EngineCore(Movable):
         record.prefill_tokens = count
         return True
 
-    def _schedule[Runner: EngineClock](mut self, mut runner: Runner, mut kv: KVPool,
+    def _schedule[Runner: EngineClock, S: PageStorage](mut self, mut runner: Runner, mut kv: KVPages[S],
                                      mut record: EngineStep) raises -> EngineSelection:
         """The same FIFO/mixed selection for synchronous and projected histories."""
         var selected = List[Int](capacity=self.max_sequences)
@@ -1211,7 +1211,7 @@ struct EngineCore(Movable):
             batch.decode_count, batch.seq_lens.copy(), batch.max_blocks, batch.block_table.copy(),
             batch.slot_mapping.copy(), batch.logits_rows.copy())
 
-    def check(self, kv: KVPool) raises:
+    def check[S: PageStorage](self, kv: KVPages[S]) raises:
         self.blocks.check()
         self.blocks.check_pool(kv)
         if self.prefix_caching or self.cached_blocks() > 0:
@@ -1265,7 +1265,7 @@ struct EngineCore(Movable):
     def pending_steps(self) -> Int:
         return len(self.async_pending)
 
-    def _boundary(mut self, mut kv: KVPool, mut record: EngineStep, at_ns: Int) raises:
+    def _boundary[S: PageStorage](mut self, mut kv: KVPages[S], mut record: EngineStep, at_ns: Int) raises:
         for i in range(len(self.requests)):
             if self.requests[i].state == FINISHED or self.requests[i].state == DRAINING:
                 continue
@@ -1537,7 +1537,7 @@ struct EngineCore(Movable):
         self.check(kv)
         return records^
 
-    def _observe_kv(self, kv: KVPool, mut record: EngineStep, phase: Int, at_ns: Int):
+    def _observe_kv[S: PageStorage](self, kv: KVPages[S], mut record: EngineStep, phase: Int, at_ns: Int):
         """Read existing host metadata only; submit and synchronize no work."""
         if not self.observe_kv:
             return
@@ -1559,7 +1559,7 @@ struct EngineCore(Movable):
             self.blocks.blocks - self.blocks.free_blocks(), written_blocks, written_tokens,
             reserved_tokens, waiting, residents))
 
-    def step[Runner: ModelRunner](mut self, mut runner: Runner, mut kv: KVPool) raises -> EngineStep:
+    def step[Runner: ModelRunner](mut self, mut runner: Runner, mut kv: KVPages[Runner.Storage]) raises -> EngineStep:
         if self.frequency_prefill and (not self.prefix_caching or not self.mixed_prefill
                 or not self.reserve_lifetime or self.active_prefill_cap != 0
                 or self.cost_policy_enabled or self.adaptive_prefill):
@@ -1575,7 +1575,7 @@ struct EngineCore(Movable):
             var identity = runner.prefix_cache_identity()
             if (identity.byte_length() == 0 or kv.head_major
                     or identity != self.prefix_namespace):
-                raise Error("prefix caching requires one qualified synchronous reference runner and slot-major pool")
+                raise Error("prefix caching requires a matching synchronous runner namespace and slot-major pool")
         self.check(kv)
         var record = EngineStep(self.step_id, self.max_requests + 2 * self.max_sequences, self.observe_kv)
         record.begin_ns = runner.now_ns()

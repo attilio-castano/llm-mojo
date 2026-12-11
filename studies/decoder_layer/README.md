@@ -21,6 +21,83 @@ gate. This study establishes a correct layer and phase-dependent costs. It
 does not establish a new integration overhead that justifies another kernel
 search before that model-level correctness milestone.
 
+## Stock MAX decoder block on Metal
+
+MAX 26.6.0's `TransformerBlock` ran Qwen2.5-0.5B-Instruct layer zero with stock `AttentionWithRope`, a SiLU-gated MLP, two RMSNorms and both residual additions in one compiled graph. It accepted checkpoint embeddings for 29 prompt tokens, then the final token of the 30-token fixture using the same 128-slot page. The append preserved the first 29 K/V slots byte for byte.
+
+| Call | Hidden values outside the frozen tolerance | Median of five warm calls |
+| --- | ---: | ---: |
+| 29-token prefill | 1 / 25,984 | 4.73 ms |
+| One cached token | 0 / 896 | 0.69 ms |
+
+At prefill row 11, coordinate 483, MAX returned −0.2177734375 and the pinned CPU decoder returned −0.263671875. The CPU reference gave the same value there with the 29+1 schedule. The probe reports both calls and exits with a numerical failure under the existing absolute and relative tolerances of 0.03125. The timings cover host submission through synchronization for this standalone layer on Apple M4 Pro.
+
+The [timing record](max_block_smoke.json) identifies the base checkout
+`4fa4ac0` and a hash of the uncommitted probe. The comparison records below
+also hash earlier versions of the probe and MLP. These source files evolved
+between runs. An untimed replay with the probe, MLP and custom op from
+`7dc982e` reproduced the recorded errors, KV checks and bitwise comparisons
+for all three decoder modes, including the same prefill miss. The original
+timing samples remain historical.
+
+Set `DECODER_FIXTURES` to the directory containing the frozen `checkpoint_0`
+arrays. The shared synthetic fixture cache omits these arrays. The
+[checkpoint generator](../../docs/decoder-layer.md) requires the original
+oracle environment (including macOS 26.6.2) and verified checkpoint prefix.
+On macOS 26.7.3 the replay used existing arrays and verified each input
+against its frozen SHA-256 digest.
+
+```sh
+uv run --locked python -m llm_mojo.benchmarks.attention_max --decoder \
+  --fixtures "$DECODER_FIXTURES" --no-timing
+```
+
+Omitting `--decoder` selects the [attention-only probe](../attention_sublayer/README.md#stock-max-attention-on-metal), which uses different fixtures.
+
+### Substituting the graph MLP
+
+On the M4 Pro with MAX 26.6.0, the decoder probe compiled the stock block twice
+using the same verified layer-zero weights. The second block used our graph
+MLP for the gate and up projections, SiLU, multiply, and down projection. The
+stock block supplied the normalized input and added the residual. Both graphs
+consumed the same 29 prompt rows and then the final fixture row, each with its
+own persistent KV page.
+
+| Call | BF16 hidden values | Bitwise differences between blocks | Outside CPU fixture tolerance (stock / graph) |
+| --- | ---: | ---: | ---: |
+| 29-token prefill | 25,984 | 0 | 1 / 1 |
+| One cached token | 896 | 0 | 0 / 0 |
+
+Both prefill outputs gave −0.2177734375 at row 11, column 483, where the CPU
+fixture gives −0.263671875. Both preserved the 29 cached slots during the append.
+The complete KV page matched byte for byte between blocks after each call.
+Replay with `uv run --locked python -m llm_mojo.benchmarks.attention_max --compare-mlps --fixtures "$DECODER_FIXTURES"`.
+The probe prints the comparisons before exiting nonzero for the shared prefill
+miss. [Numerical results and cache hashes](max_block_mlp_comparison.json)
+
+### A Mojo custom op inside the graph MLP
+
+The graph MLP also accepts a registered Mojo elementwise operation for
+`SiLU(gate) * up`. The op computes SiLU in FP32, rounds it to BF16 and then
+multiplies by the BF16 up projection. MAX supplies the elementwise loads,
+stores and device execution. Both decoder variants use the same graph code
+for all three projections. [Mojo op](../../src/llm_mojo/models/qwen2/max_ops/__init__.mojo)
+· [Modular's elementwise custom-op guide](https://max.modular.com/develop/build-custom-ops/#write-a-fusible-elementwise-op)
+
+| Layer-zero fixture call | Bitwise matches on frozen gate/up inputs | Bitwise matches at decoder output |
+| --- | ---: | ---: |
+| 29-token prefill | 141,056 / 141,056 | 25,984 / 25,984 |
+| One cached token | 4,864 / 4,864 | 896 / 896 |
+
+Each decoder used its own KV page on M4 Pro Metal. Both preserved the 29-slot
+prefix on append, and the pages matched after each call. Both reproduced the
+prefill discrepancy at row 11, column 483 described above. Both passed the
+frozen CPU tolerance on the cached row.
+
+Replay with `uv run --locked python -m llm_mojo.benchmarks.attention_max --compare-activation --fixtures "$DECODER_FIXTURES"`.
+The probe reports the numerical results and exits nonzero for the shared CPU
+fixture miss. [Recorded comparison](max_block_custom_activation.json)
+
 ## What was composed
 
 The [contract and layout graph](../../docs/decoder-layer.md#data-flow-and-rounding)

@@ -220,10 +220,15 @@ class EvidenceTests(unittest.TestCase):
     def test_retained_studies_are_complete(self):
         count = 0
         policy_runs = {}
+        max_matmul_runs = {}
         for directory in (ROOT / 'studies').glob('*/'):
             for record in evidence_directory(directory).glob('*run.json'):
                 run, samples, _ = load_run(directory,record.name.removesuffix('run.json'))
-                count += len(samples)
+                if run['study'].startswith('mlp_max_matmul_'):
+                    self.assertNotIn(run['study'], max_matmul_runs)
+                    max_matmul_runs[run['study']] = len(samples)
+                else:
+                    count += len(samples)
                 if run['study'].startswith('decoder_policies_'):
                     self.assertNotIn(run['study'],policy_runs)
                     policy_runs[run['study']]=len(samples)
@@ -244,6 +249,8 @@ class EvidenceTests(unittest.TestCase):
         expected.update(contract.policy_cost_specs(accepted))
         self.assertEqual(set(policy_runs),expected)
         self.assertEqual(sum(policy_runs.values()),3360+5760+3840+4320)
+        self.assertEqual(max_matmul_runs, {'mlp_max_matmul_decode': 320,
+                                           'mlp_max_matmul_prefill': 640})
         self.assertEqual(count,105440+extra+17280)  # original, selection and bounded policy campaigns
         directory = ROOT / 'studies/mlp_sublayer/data'
         from llm_mojo.benchmarks.study import select_mlp_decode

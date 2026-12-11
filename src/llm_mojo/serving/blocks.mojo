@@ -22,7 +22,7 @@ the free list or idle Registered blocks explicitly evicted from the index.
 Every rejected operation raises before it changes any state.
 """
 from std.math import ceildiv
-from llm_mojo.serving.kv_pool import KVPool
+from llm_mojo.serving.kv_pool import KVPages, PageStorage
 
 comptime RESET = 0
 comptime PARTIAL = 1
@@ -273,7 +273,7 @@ struct BlockManager(Movable):
             else:
                 raise Error("unknown block state")
 
-    def check_pool(self, pool: KVPool) raises:
+    def check_pool[S: PageStorage](self, pool: KVPages[S]) raises:
         """Raise unless the pool's written slots agree with every committed length.
 
         Blocks wholly below a sequence's length are full, its next block holds

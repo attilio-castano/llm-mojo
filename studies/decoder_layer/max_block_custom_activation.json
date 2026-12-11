@@ -1,0 +1,87 @@
+{
+  "device": "Apple M4 Pro",
+  "backend": "metal",
+  "max_version": "26.6.0",
+  "mojo_version": "1.1.0",
+  "checkpoint_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "fixture": "checkpoint_0",
+  "rtol": 0.03125,
+  "atol": 0.03125,
+  "source_sha256": "819519bd74036e9ffe14a9c142ec9a4596fb0ca7e1fec12af2eedc769358e0a9",
+  "cache_prefix_preserved": true,
+  "custom_op": "llm_mojo_bf16_swiglu",
+  "custom_op_source_sha256": "e27eae46e55673073de6d15b7fcb5bdd1084dfcbe80884c654348d0b49614914",
+  "reference": "checkpoint_0/full_Y",
+  "layout": "BF16 [rows,896], intermediate 4864",
+  "mlp_source_sha256": "9409956987a339aa7129c0f8490fe6fc33ba28832cb1d44ab64ad5769b20f246",
+  "steps": [
+    {
+      "phase": "prefill",
+      "graph_vs_fixture": {
+        "rows": 29,
+        "elements": 25984,
+        "max_abs": 0.0625,
+        "outside_tolerance": 1,
+        "largest_violation": {
+          "row": 11,
+          "column": 483,
+          "actual": -0.2177734375,
+          "reference": -0.263671875
+        }
+      },
+      "custom_vs_fixture": {
+        "rows": 29,
+        "elements": 25984,
+        "max_abs": 0.0625,
+        "outside_tolerance": 1,
+        "largest_violation": {
+          "row": 11,
+          "column": 483,
+          "actual": -0.2177734375,
+          "reference": -0.263671875
+        }
+      },
+      "custom_vs_graph": {
+        "rows": 29,
+        "elements": 25984,
+        "max_abs": 0.0,
+        "outside_tolerance": 0,
+        "bitwise_unequal_elements": 0
+      },
+      "shared_kv_page_sha256": "41ef160f8f12a9c7c488efcffeecf7be102d2977bdea02716da6df2a682fd86f",
+      "activation_on_frozen_projections": {
+        "inputs": "full_G/U",
+        "elements": 141056,
+        "bitwise_unequal_elements": 0
+      }
+    },
+    {
+      "phase": "cached_follow_up",
+      "graph_vs_fixture": {
+        "rows": 1,
+        "elements": 896,
+        "max_abs": 0.0078125,
+        "outside_tolerance": 0
+      },
+      "custom_vs_fixture": {
+        "rows": 1,
+        "elements": 896,
+        "max_abs": 0.0078125,
+        "outside_tolerance": 0
+      },
+      "custom_vs_graph": {
+        "rows": 1,
+        "elements": 896,
+        "max_abs": 0.0,
+        "outside_tolerance": 0,
+        "bitwise_unequal_elements": 0
+      },
+      "shared_kv_page_sha256": "013488d42abc75f0ef2f103d5f2b890356eefd316fccfb6dcd079feb11a369eb",
+      "activation_on_frozen_projections": {
+        "inputs": "chunk_29_G/U",
+        "elements": 4864,
+        "bitwise_unequal_elements": 0
+      }
+    }
+  ]
+}

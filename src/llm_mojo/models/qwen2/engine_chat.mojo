@@ -6,16 +6,16 @@ Execution failure invalidates this process, including reset.
 """
 from llm_mojo.models.qwen2.chat import ChatHistory
 from llm_mojo.models.qwen2.model import VOCABULARY
-from llm_mojo.models.qwen2.plan import MAX_CONTEXT, KV_BLOCK_SIZE
+from llm_mojo.models.qwen2.plan import MAX_CONTEXT
 from llm_mojo.models.qwen2.runner import EngineChatRunner, QwenRunner
 from llm_mojo.models.qwen2.tokenizer import Tokenizer, TokenizerWorkspace
 from llm_mojo.serving.engine import EngineCore, EngineStep, TOKEN_EVENT, FINISH_EVENT
-from llm_mojo.serving.kv_pool import KVPool
+from llm_mojo.serving.kv_pool import KVPages
 
 
 struct EngineChatSession[Runner: EngineChatRunner = QwenRunner](Movable):
     var runner: Self.Runner
-    var kv: KVPool
+    var kv: KVPages[Self.Runner.Storage]
     var engine: EngineCore
     var history: ChatHistory
     var request_id: Int
@@ -45,9 +45,8 @@ struct EngineChatSession[Runner: EngineChatRunner = QwenRunner](Movable):
         self.runner = Self.Runner.create_chat_runner(prepared,capacity,chunk_rows)
         if prefix_caching and self.runner.chat_async():
             raise Error("prefix caching requires synchronous engine stepping")
-        var blocks = (capacity+KV_BLOCK_SIZE-1)//KV_BLOCK_SIZE
         self.kv = self.runner.create_chat_kv(capacity)
-        self.engine = EngineCore(blocks,KV_BLOCK_SIZE,capacity,VOCABULARY,
+        self.engine = EngineCore(self.kv.blocks,self.kv.block_size,capacity,VOCABULARY,
                                  token_budget=chunk_rows,max_sequences=1,max_requests=1,
                                  reserve_lifetime=True,prefix_caching=prefix_caching,
                                  prefix_namespace=self.runner.prefix_cache_identity() if prefix_caching else "")

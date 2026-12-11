@@ -21,7 +21,7 @@ app.add_typer(fixture_cache, name='fixtures')
 Preset = Annotated[str, typer.Option(help='Workload preset: interactive, short, whole-prompt.')]
 Model = Annotated[str | None, typer.Option(help='Supported model identifier; Qwen is the default.')]
 Mode = Annotated[str | None, typer.Option(
-    help='Execution mode: fast (default). generate also accepts baseline and consistent.')]
+    help='Model execution mode. See this command’s description for supported modes.')]
 Inspect = Annotated[bool, typer.Option('--show-config', help='Print resolved configuration without loading or compiling.')]
 
 
@@ -54,14 +54,15 @@ def setup(offline: Annotated[bool, typer.Option('--offline', help='Never downloa
 
 @app.command()
 def chat(preset: Preset = 'interactive', model: Model = None, mode: Mode = None,
-         engine: Annotated[bool, typer.Option('--engine', help='Use the reference request engine.')] = False,
+         backend: Annotated[str, typer.Option(help='Inference backend: mojo (default) or max.')] = 'mojo',
+         engine: Annotated[bool, typer.Option('--engine', help='Schedule requests with Mojo EngineCore on the selected backend.')] = False,
          async_steps: Annotated[bool, typer.Option('--async-stepping', help='Pipeline GPU steps in the optional request engine. Requires --engine.')] = False,
          prefix_cache: Annotated[bool, typer.Option('--prefix-cache', help='Reuse full prompt KV blocks between turns. Requires synchronous --engine.')] = False,
          prepared: Path | None = None, max_new_tokens: int | None = None,
          chunk_rows: int | None = None, system_file: Path | None = None,
          report: Path | None = None, show_config: Inspect = False):
-    """Start a native conversation; optionally use the reference request engine."""
-    cfg = configuration('chat', preset=preset, model=model, mode=mode, engine=engine,
+    """Chat with Qwen using Mojo or MAX. MAX engine modes include stock, graph-mlp and mojo-activation."""
+    cfg = configuration('chat', preset=preset, model=model, mode=mode, engine=engine, backend=backend,
                         async_steps=async_steps, prefix_cache=prefix_cache,
                         prepared=prepared, max_new_tokens=max_new_tokens,
                         chunk_rows=chunk_rows, system_file=system_file, report=report)
@@ -70,6 +71,19 @@ def chat(preset: Preset = 'interactive', model: Model = None, mode: Mode = None,
         return
     from llm_mojo.cli.launch import launch_chat
     launch_chat(cfg)
+
+
+@app.command()
+def batch(prompts: Annotated[list[str], typer.Argument(help='Independent chat prompts, in request ID order.')],
+          mode: Mode = None, preset: Preset = 'interactive', max_new_tokens: int | None = None,
+          chunk_rows: int | None = None, system_file: Path | None = None):
+    """Run independent chats through Mojo EngineCore and resident MAX. Modes: stock, graph-mlp, mojo-activation."""
+    cfg = configuration('chat', backend='max', engine=True, preset=preset, mode=mode,
+                        max_new_tokens=max_new_tokens, chunk_rows=chunk_rows, system_file=system_file)
+    if not all(prompts):
+        raise typer.BadParameter('each request needs a nonempty prompt')
+    from llm_mojo.cli.launch import launch_batch
+    launch_batch(cfg, prompts)
 
 
 @app.command()

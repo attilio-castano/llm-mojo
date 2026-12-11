@@ -132,8 +132,8 @@ def main():
     target = repository_root() / 'build/mlp-smoke'
     subprocess.run([environment_tool('mojo'),'build','-I','src',
                     'src/llm_mojo/benchmarks/mlp.mojo','-o',str(target)],cwd=repository_root(),check=True)
-    from .mlp_contract import VARIANTS
-    routes = [(r,l,'bench',v) for v in sorted(VARIANTS) for r,l in ((1,1),(1 if v >= 8 else 17,24))]
+    from .mlp_contract import DECODE_ONLY, VARIANTS
+    routes = [(r,l,'bench',v) for v in sorted(VARIANTS) for r,l in ((1,1),(1 if v in DECODE_ONLY else 17,24))]
     routes += [(17,1,f'stage{i}',0) for i in range(7)]
     routes += [(17,l,f'stage{s}',v) for s,vs in ((1,(0,1,2,3)),(2,(0,1,2,3)),(5,(0,4,5,6))) for v in vs for l in (1,24)]
     routes += [(1,l,f'stage{s}',v) for s in (1,2,5) for v in range(8,19) for l in (1,24)]

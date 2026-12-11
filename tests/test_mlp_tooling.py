@@ -29,9 +29,9 @@ class MLPToolingTests(unittest.TestCase):
 
     def test_profile_variant_must_match_recorded_workload(self):
         for variant in sorted(mlp.VARIANTS):
-            identity = {**self.identity(), **mlp.specification(variant,1 if variant >= 8 else 17),
+            identity = {**self.identity(), **mlp.specification(variant,1 if variant in mlp.DECODE_ONLY else 17),
                         'implementation':f'mlp_{variant}'}
-            self.assertEqual(mlp.configuration(identity)['profile_workload'], f'mlp-r{1 if variant >= 8 else 17}-v{variant}')
+            self.assertEqual(mlp.configuration(identity)['profile_workload'], f'mlp-r{1 if variant in mlp.DECODE_ONLY else 17}-v{variant}')
             with self.assertRaises(ValueError):
                 mlp.configuration({**identity,'profile_workload':'mlp-r17-v999'})
 

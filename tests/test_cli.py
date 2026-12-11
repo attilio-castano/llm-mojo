@@ -13,6 +13,41 @@ from llm_mojo.cli import launch
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_batch_preserves_independent_prompts_in_input_order(self):
+        with patch.object(launch, 'launch_batch') as run:
+            prompts = ['literal ${input}', 'second prompt']
+            result = CliRunner().invoke(app, ['batch', '--mode', 'mojo-activation', *prompts])
+            self.assertEqual(result.exit_code, 0, result.output)
+            cfg, inputs = run.call_args.args
+            self.assertEqual(inputs, prompts)
+            self.assertEqual((cfg.workload.backend, cfg.workload.engine, cfg.mode.name),
+                             ('max', True, 'mojo-activation'))
+            for arguments in (['batch'], ['batch', 'valid', ''], ['batch', '--mode', 'fast', 'valid']):
+                self.assertNotEqual(CliRunner().invoke(app, arguments).exit_code, 0)
+            run.assert_called_once()
+
+    def test_stock_max_chat_resolves_without_loading_the_model(self):
+        result = CliRunner().invoke(app, ['chat', '--backend', 'max', '--show-config'])
+        self.assertEqual(result.exit_code, 0, result.output)
+        config = json.loads(result.output)
+        self.assertEqual(config['workload']['backend'], 'max')
+        self.assertEqual(config['mode']['name'], 'stock')
+        self.assertIsNone(config['workload']['prepared'])
+        self.assertEqual(resolve_run('chat').workload.backend, 'mojo')
+        for option in ({'mode': 'graph-mlp'}, {'mode': 'fast'}, {'prefix_cache': True},
+                       {'async_steps': True}, {'report': 'out.tsv'}, {'prepared': '/weights'}):
+            with self.subTest(option=option), self.assertRaises(ValueError):
+                resolve_run('chat', backend='max', **option)
+
+    def test_resident_max_engine_modes(self):
+        for mode in ('stock', 'graph-mlp', 'mojo-activation'):
+            cfg = resolve_run('chat', backend='max', engine=True, mode=mode, prefix_cache=True, report='run.tsv')
+            self.assertEqual(cfg.mode.name, mode)
+            self.assertIsNone(cfg.workload.prepared)
+            self.assertTrue(cfg.workload.prefix_cache)
+        with self.assertRaises(ValueError):
+            resolve_run('chat', backend='max', engine=True, async_steps=True)
+
     def test_preset_then_explicit_options_without_leaking_between_calls(self):
         a = resolve_run('chat', preset='short', max_new_tokens=17)
         self.assertEqual((a.workload.max_new_tokens, a.workload.chunk_rows), (17, 64))

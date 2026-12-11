@@ -48,6 +48,19 @@ before reuse.
 
 ## Optional engine terminal chat
 
+Use the existing Mojo chat session and scheduler with a compiled MAX model on Metal:
+
+```sh
+uv run --locked --extra max-chat llm-mojo chat --backend max --engine --mode graph-mlp --prefix-cache
+```
+
+The MAX runner can use the stock graph, our graph MLP, or the graph MLP with
+a Mojo gated activation. It reuses complete 128-token pages between turns when
+prefix caching is enabled. Use `/stats` to inspect the last turn. The
+[CLI guide](cli.md#prepare-and-run) also covers the local multi-request command.
+
+For the native Mojo runner:
+
 ```sh
 uv run --locked llm-mojo chat --engine
 uv run --locked llm-mojo chat --engine --prefix-cache

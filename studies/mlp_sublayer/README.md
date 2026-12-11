@@ -18,6 +18,103 @@ composition, cache management and token generation remain separate work.
 the predeclared promotion rule. See [decode results](#single-token-decode-follow-up)
 for the five candidates, noisy hot timing, diagnostic profile and fresh holdouts.
 
+## MAX matmul for the three projections
+
+On Apple M4 Pro / Metal, MAX matmul roughly halved the time for a 1,024-row MLP.
+It also reduced single-row latency. At 17 rows, both modes were inconclusive
+under the study's calibrated decision rule. Variant 20 calls Mojo's
+`linalg.matmul.matmul` with a GPU target and transposed weights for gate, up
+and down. The surrounding RMSNorm, SiLU, multiply and residual kernels use
+the same BF16 materialization boundaries in both arms.
+
+| New rows | Weight sets | Hand-written MLP (ms) | MAX MLP (ms) | Paired MAX / hand | Decision |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 1 | 0.318 | 0.235 | 0.735 | faster |
+| 1 | 24 | 0.197 | 0.168 | 0.855 | faster |
+| 17 | 1 | 0.761 | 0.759 | 0.993 | inconclusive |
+| 17 | 24 | 0.628 | 0.620 | 0.988 | inconclusive |
+| 1,024 | 1 | 13.469 | 6.487 | 0.481 | faster |
+| 1,024 | 24 | 13.307 | 6.335 | 0.476 | faster |
+
+The controls are the isolated study's selected mappings, rowwise (0) for one
+row and hand-tiled 16×16 Apple MMA (7) for prefill. Fast chat uses a different
+reordered decode projection and fuses work across sublayer boundaries. The
+latencies above cover the seven-stage MLP in isolation.
+[Production decode composition](../../src/llm_mojo/layers/decoder_layer.mojo)
+
+Each arm uses the same row-major BF16 inputs and weights, hidden width 896
+and intermediate width 4,864. Hot timing synchronizes after each MLP.
+Ring24 cycles through 24 resident copies of the weights, synchronizes once,
+and divides elapsed time by 24. Four counterbalanced blocks with ten warmups
+and ten samples per arm yielded 960 observations, including the control
+self-pairs. Ratios are medians of the paired block ratios. The 1,024-row
+ring24 ratio ranged from 0.4759 to 0.4764 across all four blocks.
+[Decode run](data/max_matmul_decode_run.json) · [Decode samples](data/max_matmul_decode_samples.csv.gz) · [Prefill run](data/max_matmul_prefill_run.json) · [Prefill samples](data/max_matmul_prefill_samples.csv.gz)
+
+Variant 20 passed 4,476 development checks across 43 fixture cases and 129
+checks in the three-case checkpoint run, including workspace reuse in each
+run. The fixture suite checks isolated operations, composed and chunked
+outputs, and inactive storage using the existing numerical budgets. All 36
+arrays for the checkpoint cases matched the frozen hashes. Every timed arm
+also passed the composed down-projection and residual output checks before
+sampling. [Numerical results](data/max_matmul_numerics.json.gz) · [MLP arithmetic](../../docs/mlp-sublayer.md#arithmetic-and-rounding)
+
+Measured on MAX 26.6.0 / Mojo 1.1.0 with macOS 26.7.3 and Xcode 27.0.
+The timing process reported Apple M4 Pro and Metal. The measured commit
+was `21a0204f8ece169fdd33c755321f8acb1dcffe2c`, based on
+`4fa4ac0`. The run records include the measured source hashes, executable
+hash, and power and thermal conditions for each block.
+
+With the development fixtures prepared, run the comparison from a clean
+checkout using fresh output directories:
+
+```sh
+uv run --locked llm-mojo bench build --build-dir /private/tmp/mlp-max-build
+uv run --locked llm-mojo bench run --build-dir /private/tmp/mlp-max-build \
+  --output /private/tmp/mlp-max-results \
+  --study mlp_max_matmul_decode --study mlp_max_matmul_prefill
+MLP_VARIANTS=20 uv run --locked mojo run -I src -I tests tests/test_mlp.mojo
+```
+
+## Whole MAX graph versus native MAX matmul
+
+The compiled graph reduced a hot MLP from seven Metal compute dispatches to four at both prefill shapes. The lower dispatch count yielded **no reproducible latency gain** over native variant 20 on the M4 Pro. Graph latency was higher at the median, and the direction changed between blocks.
+
+| Rows | Native variant 20 (ms) | Whole MAX graph (ms) | Paired graph change | Range across four blocks |
+| ---: | ---: | ---: | ---: | ---: |
+| 17 | 0.802 | 1.052 | +32.7% | −21.1% to +52.6% |
+| 1,024 | 6.480 | 7.294 | +12.7% | −8.6% to +34.2% |
+
+Weights and inputs stay on the GPU in both arms. The graph describes RMSNorm, three BF16 matmuls, FP32 SiLU with a BF16 cast, multiply and residual addition. The control and graph use the same [R, 896] input prefix, [4,864, 896] gate/up matrices and [896, 4,864] down matrix. Instruments recorded four compute commands in each of ten measured graph calls and seven in every native call at both shapes. Those counts establish the execution pattern. The captures do not identify which graph operations share a kernel.
+
+Four hot blocks reversed shape and arm order in the middle two blocks. The native benchmark's first ten-sample arm supplied the control, and its second native arm supplied same-route calibration. The largest absolute calibration change was 28.4% at 17 rows and 0.35% at 1,024. The graph runs through the Python engine API, so the hot comparison includes that host path. The eight measured session loads took 0.67–0.75 seconds with the local compiler cache already exercised.
+
+Both graph builds passed all 43 development and three checkpoint cases. The observable build passed 414 local and composed boundary checks, and the final-output-only build passed all 46 residual-output checks.
+
+The frozen SiLU sweep **failed at 506 of 65,280 finite BF16 inputs**. At the worst input the graph returned zero and the reference returned approximately 1.17549 × 10⁻³⁸. The directed down-cancellation probe was bit-exact. The benchmark keeps the frozen tolerances and the complete per-stage diagnostics. The separate native-matmul chat experiment preserves the project's SiLU implementation. [Graph evidence](data/max_graph.json.gz) · [Resident chat results](../model_generation/max-prefill.md)
+
+### Reproduction
+
+The graph archive identifies three source revisions. Use `3f82b66` for the
+observable fixtures, `d251805` for the primitive checks and `370673e` for
+the final graph. All three precede the extraction of the shared Qwen MLP.
+The native comparison uses `21a0204`.
+
+From the locked environment, supply the 4,096-row development fixture and a native MLP benchmark built as described above. Both paths use prefixes of the same input. The observable graph exposes the seven composed boundaries and independently evaluates local operations on frozen upstream operands. The timed graph returns only the residual output. Compilation, fixture verification, uploads and warmup precede timing.
+
+```sh
+case_dir=build/oracle_data/mlp/h896_i4864_r4096_s1601
+python -m llm_mojo.benchmarks.mlp_graph check --rows 17 "$case_dir"
+python -m llm_mojo.benchmarks.mlp_graph bench --rows 17 "$case_dir"
+"$MLP_BINARY" 17 1 20 20 0 1601 bench 10 10
+python -m llm_mojo.benchmarks.mlp_graph primitive \
+    build/oracle_data/mlp/activation build/oracle_data/mlp/down_cancellation
+```
+
+Repeat the first three commands with 1,024 rows. The primitive command returns a failure status for the retained SiLU mismatch. For dispatch counts, run the graph with `trace` or the native binary with `profile` under Instruments' Metal System Trace. Each graph trace separates its ten measured calls by 120 ms. Count compute commands from the launched PID and coalesce interrupted segments by command buffer and encoder.
+
+The native harness reuses an explicit workspace. The graph uses the Python MAX execution API and its runtime-managed outputs. The latency comparison includes host submission, output handling and one device synchronization per call. Graph load time is recorded separately in the evidence.
+
 ## Direct original-versus-final latency
 
 | Rows R | Hot original -> final (ms) | Hot ratio / decision | Ring24 original -> final (ms) | Ring24 ratio / decision |
