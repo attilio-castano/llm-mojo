@@ -56,6 +56,20 @@ def test_unmeasured_cells_and_devices_use_the_baseline() raises:
         assert_equal(_plan("fast", 1, 64, device), SIMD[DType.int64, 4](0))
 
 
+def test_max_mlp_is_an_opt_in_for_single_sequence_m4_prefill() raises:
+    assert_equal(fast_plan(17, 17, M4_PRO).max_prefill_mlp, False)
+    for rows in [17, 256]:
+        var plan = fast_plan(rows, 1024, M4_PRO, max_prefill_mlp=True)
+        assert_equal(plan.configuration, fast_plan(rows, 1024, M4_PRO).configuration)
+        assert_equal(plan.max_prefill_mlp, True)
+        plan.validate(rows)
+    assert_equal(fast_plan(1, 257, M4_PRO, max_prefill_mlp=True).max_prefill_mlp, False)
+    assert_equal(fast_plan(2, 17, M4_PRO, 2, max_prefill_mlp=True).max_prefill_mlp, False)
+    assert_equal(fast_plan(17, 17, "Apple M1", max_prefill_mlp=True).max_prefill_mlp, False)
+    with assert_raises():
+        ExecutionPlan(26, True, True, True, True).validate(1)
+
+
 def test_research_modes_are_fixed_and_dimensions_are_checked() raises:
     for rows in [1, 16, 256]:
         assert_equal(_plan("baseline", rows, 1024, M4_PRO), SIMD[DType.int64, 4](0))
