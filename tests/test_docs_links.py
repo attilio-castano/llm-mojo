@@ -76,6 +76,23 @@ class DocumentationLinkTests(unittest.TestCase):
                 if anchor:
                     self.assertIn(anchor, anchors(ROOT / location))
 
+    def test_reading_links_land_on_real_pages_and_figures(self):
+        html = (ROOT / 'docs/explorer/index.html').read_text()
+        ids = set(re.findall(r'\bid="([\w-]+)"', html))
+        site = 'https://attilio-castano.github.io/llm-mojo/'
+        for page in pages():
+            for href in re.findall(r'\]\((' + re.escape(site) + r'[^)\s]*)\)', prose(page.read_text())):
+                fragment = href.removeprefix(site)
+                with self.subTest(page=str(page.relative_to(ROOT)), href=href):
+                    if fragment.startswith('#view='):
+                        self.assertRegex(fragment, r'^#view=(token|start|contract|faster)(&|$)')
+                    elif fragment:
+                        self.assertTrue(fragment.startswith('#'))
+                        self.assertIn(fragment[1:], ids)
+        home = (ROOT / 'README.md').read_text()
+        for route in ('arithmetic', 'execution', 'memory', 'scheduling', 'bounds'):
+            self.assertIn(site + '#' + route, home)
+
     def test_every_page_is_reachable_from_the_readme(self):
         reached, queue = set(), [ROOT / 'README.md']
         while queue:

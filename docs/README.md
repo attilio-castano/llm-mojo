@@ -1,7 +1,9 @@
 # Documentation map
 
-Each fact has one home; other pages give a sentence and a link. Start with the
-[README](../README.md) to set up and chat.
+Start with [The twelfth token](https://attilio-castano.github.io/llm-mojo/)
+to follow two recorded replies, or [run the chat](../README.md#run-the-chat)
+on an Apple Silicon Mac. The [study index](../studies/README.md) connects the
+four interactive experiments to their measurements.
 
 ## Use
 
@@ -15,6 +17,7 @@ Each fact has one home; other pages give a sentence and a link. Start with the
 
 | Page | What it covers |
 | --- | --- |
+| [Interactive essay and engine explorer](explorer/README.md) | Replay the replies offline, inspect evidence and rebuild the standalone page |
 | [How a token flows through the engine](walkthrough.md) | One chat turn from the command line to streamed text, with shapes, sizes and where the time goes |
 | [Project direction](project.md) | Goal, what the evidence establishes, determinism and the next research questions |
 | [Layout notation](layouts.md) | How logical values, storage, thread ownership and reduction order are written down |

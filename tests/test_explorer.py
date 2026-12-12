@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,6 +179,16 @@ class ExplorerEvidenceTests(unittest.TestCase):
             self.assertIn('<mark>' + words[11].strip() + '</mark>', excerpt)
         self.assertEqual(re.findall(r'<span>(\w+)<small>(\d+)</small></span>', source),
                          [(t.strip(), str(i)) for t, i in zip(paris['prompt'], paris['ids'])])
+
+    def test_readme_illustration_matches_both_recordings(self):
+        paris = self.data['figures']['paris']
+        drawing = ElementTree.parse(ROOT / EXPLORER / 'twelfth-token.svg')
+        words = [el.text for el in drawing.iter('{http://www.w3.org/2000/svg}text')]
+        self.assertEqual(' '.join(words[:5]), paris['prompts'][0])
+        self.assertEqual(words[5:7], ['FIVE TOGETHER', 'FOUR, THEN ONE'])
+        self.assertEqual(len(words), 15)
+        for i, reply in enumerate(paris['replies']):
+            self.assertEqual(' '.join(words[7+4*i:11+4*i]), ''.join(reply[:18]).strip())
 
     def test_check_rejects_stale_html_without_overwriting_it(self):
         with self.copied_inputs() as root:

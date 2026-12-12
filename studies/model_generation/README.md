@@ -7,7 +7,11 @@ numerical policy developed. The [runtime guide](../../docs/generation.md)
 describes current behavior; each study keeps its evidence, limits and
 reproduction commands.
 
-**Status** says what each result means for the engine today:
+The [evidence guide](https://attilio-castano.github.io/llm-mojo/#evidence)
+connects the figures in *The twelfth token* to these studies. The
+[study index](../README.md) groups them by experiment.
+
+**Status** says what each result means for the engine today.
 
 - **Current**: describes the runtime as it runs today.
 - **Promoted**: its candidate is part of Fast.

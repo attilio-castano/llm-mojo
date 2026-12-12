@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 824 320" width="824" height="320" role="img" aria-labelledby="title description">
+  <title id="title">The twelfth token</title>
+  <desc id="description">Two recorded continuations of “The capital of France is”. With all five prompt tokens together Qwen says “third”. With four then one it says “second”. Both city rankings are wrong. The other 31 generated tokens agree.</desc>
+  <rect width="824" height="320" rx="12" fill="#faf9f4"/>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#172d29" text-anchor="middle" font-size="29">
+    <g fill="#fffef9" stroke="#ced2c6">
+      <rect x="184" y="24" width="77" height="51" rx="5"/>
+      <rect x="267" y="24" width="113" height="51" rx="5"/>
+      <rect x="386" y="24" width="53" height="51" rx="5"/>
+      <rect x="445" y="24" width="119" height="51" rx="5"/>
+      <rect x="570" y="24" width="63" height="51" rx="5"/>
+    </g>
+    <text x="222" y="59">The</text>
+    <text x="323" y="59">capital</text>
+    <text x="412" y="59">of</text>
+    <text x="504" y="59">France</text>
+    <text x="602" y="59">is</text>
+    <path d="M412 75 C412 104 206 81 206 112" stroke="#086550" stroke-width="1.6" fill="none"/>
+    <path d="M412 75 C412 104 618 81 618 112" stroke="#ad4122" stroke-width="1.6" fill="none"/>
+    <circle cx="206" cy="112" r="3.5" fill="#086550"/>
+    <circle cx="618" cy="112" r="3.5" fill="#ad4122"/>
+    <g font-family="Menlo, Consolas, monospace" font-size="16" letter-spacing="1.4">
+      <text x="206" y="144" fill="#086550">FIVE TOGETHER</text>
+      <text x="618" y="144" fill="#ad4122">FOUR, THEN ONE</text>
+    </g>
+    <text x="206" y="185">Paris. It is the largest city</text>
+    <text x="206" y="218">in Europe and the</text>
+    <rect x="169" y="228" width="74" height="34" rx="4" fill="#d9eddf"/>
+    <text id="together" x="206" y="253" fill="#086550" font-style="italic">third</text>
+    <text x="206" y="291">largest city in the world.</text>
+    <text x="618" y="185">Paris. It is the largest city</text>
+    <text x="618" y="218">in Europe and the</text>
+    <rect x="570" y="228" width="96" height="34" rx="4" fill="#fbe3d8"/>
+    <text id="split" x="618" y="253" fill="#ad4122" font-style="italic">second</text>
+    <text x="618" y="291">largest city in the world.</text>
+  </g>
+</svg>

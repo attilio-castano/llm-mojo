@@ -1,10 +1,21 @@
 # Inference on this MacBook Pro
 
-Start with the working [terminal chat](../docs/chat.md), then follow the evidence
-from a complete model down to its kernels. These studies explain native Mojo
-inference on Apple M4 Pro / Metal through numerical observations, retained raw
-measurements and explicit timing boundaries. The [model contract](../docs/model.md)
-and [layouts](../docs/layouts.md) define the values, storage and ownership.
+The [interactive essay](https://attilio-castano.github.io/llm-mojo/) follows
+one prompt through the engine. Start with the [original six generations](model_generation/runtime.md#numerical-diagnosis)
+or pick an experiment. Each link in the right column leads to methods, results
+and the retained evidence.
+
+| Interactive experiment | Studies behind it |
+| --- | --- |
+| [Arithmetic](https://attilio-castano.github.io/llm-mojo/#arithmetic) | [Identical dot products](model_generation/backend.md) · [Rounding and accuracy](model_generation/consistency.md) · [Single-layer cost](decoder_layer/policies.md) · [Winner selection](../docs/finishing-record-execution.md) |
+| [Execution](https://attilio-castano.github.io/llm-mojo/#execution) | [Fewer commands](model_generation/residual-norm.md) · [Projection widths](model_generation/projection-arrangements.md) · [Longer runs](model_generation/projection-scheduling.md) |
+| [Memory](https://attilio-castano.github.io/llm-mojo/#memory) | [Lookup costs](model_generation/paged-kv.md) · [One-loop rerun](model_generation/paged-kv-loop.md) · [Sharing prefixes](model_generation/engine-prefix-evidence/README.md) |
+| [Scheduling](https://attilio-castano.github.io/llm-mojo/#scheduling) | [Fixed caps](model_generation/engine-prefix-evidence/active-prefill/README.md) · [Adaptive admission](model_generation/engine-prefix-evidence/adaptive-prefill/README.md) · [Interruption frequency](model_generation/engine-prefix-evidence/frequency-prefill/README.md) |
+
+The ending compares [two projection orders](model_generation/batch-reordered.md#model-level-diagnostics)
+and [three compiled MAX models](model_generation/chat.md#mojo-enginecore-with-compiled-max-models).
+The [model contract](../docs/model.md) and [layouts](../docs/layouts.md) describe
+which values, storage and ownership are held fixed.
 
 ## Current runtime and engine
 
@@ -18,9 +29,9 @@ and [layouts](../docs/layouts.md) define the values, storage and ownership.
 | [Native terminal chat](model_generation/chat.md) | Multi-turn cache reuse, exact history and terminal lifecycle, with paired prefill and actual interaction timings |
 | [Fast full-model runtime](model_generation/runtime.md) | All 24 layers, native generation, numerical diagnostics and 11 measured dispatch choices |
 
-The current lock resolves Mojo 1.1.0 / MAX 26.6.0. Earlier model and synchronous
-engine measurements above retain their recorded MAX 26.5 / Mojo 1.0 environment;
-the upgrade does not renew their timing claims. The runtime measurements are
+The current lock resolves Mojo 1.1.0 / MAX 26.6.0. The prefix and prefill-cap
+studies use that toolchain. Earlier measurements retain their recorded
+MAX 26.5 / Mojo 1.0 environment. The upgrade does not renew their timing claims. The runtime measurements are
 against our optimized baseline; chat measurements
 separately compare suffix-only prefill with full-history replay. Neither is an
 HF speed comparison. Full-model differences are diagnostic, while exact cache
