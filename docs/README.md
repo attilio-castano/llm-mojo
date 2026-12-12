@@ -17,7 +17,7 @@ four interactive experiments to their measurements.
 
 | Page | What it covers |
 | --- | --- |
-| [Interactive essay and engine explorer](explorer/README.md) | Replay the replies offline, inspect evidence and rebuild the standalone page |
+| [Interactive essay and experiments](explorer/README.md) | Replay the replies offline, inspect evidence and rebuild the standalone page |
 | [How a token flows through the engine](walkthrough.md) | One chat turn from the command line to streamed text, with shapes, sizes and where the time goes |
 | [Project direction](project.md) | Goal, what the evidence establishes, determinism and the next research questions |
 | [Layout notation](layouts.md) | How logical values, storage, thread ownership and reduction order are written down |

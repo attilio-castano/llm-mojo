@@ -40,7 +40,7 @@ GPU_RUNS = {
     'loop': 'Offsets loaded first',
     'prefix': 'Prefix reuse',
     'caps': 'Prompt caps',
-    'engineOffline': 'Serving walkthrough',
+    'engineOffline': '46-step batch',
 }
 
 
@@ -529,6 +529,23 @@ def run_rows(manifest, runs):
     return '\n'.join(rows)
 
 
+def page_data(payload):
+    """Select the data for the page. --data-only still returns the full derived records."""
+    batch = payload['serving']
+    steps = [{k: step[k] for k in ('step_id', 'decode_seqs', 'prefill_tokens', 'total_tokens',
+                                    'admitted', 'waiting', 'finished', 'preempted', 'execute_ns', 'blocks_free')}
+             for step in batch['steps']]
+    for step in steps:
+        step['recipients'] = [event['request_id'] for event in batch['events']
+                              if event['kind'] == 'token' and event['step_id'] == step['step_id']]
+    requests = [dict(request_id=r['request_id'], max_new_tokens=r['max_new_tokens']) for r in batch['requests']]
+    studies = payload['studies']
+    return dict(figures=payload['figures'], plans=payload['proof']['plans'],
+                fusion=[variant[1] for variant in studies['accepted']['variants']],
+                projections=studies['rejected']['rows'][0]['cells'],
+                serving=dict(steps=steps, requests=requests, blocks=batch['blocks'], tokenBudget=batch['tokenBudget']))
+
+
 def render(root=ROOT):
     root = Path(root)
     template = (root / DIRECTORY / 'explorer.template.html').read_text()
@@ -539,7 +556,7 @@ def render(root=ROOT):
         return text.replace(marker, (root / DIRECTORY / filename).read_text().strip())
 
     reader = (root / DIRECTORY / 'reader.html').read_text()
-    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence', 'engine'):
+    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence'):
         reader = include(reader, f'__{name.upper()}__', name + '.html')
     payload = build_data(root)
     require(reader.count('__RUN_ROWS__') == 1, 'missing GPU recording table')
@@ -549,24 +566,13 @@ def render(root=ROOT):
     script = (root / DIRECTORY / 'reader.js').read_text()
     for name in ('experiments', 'evidence'):
         script = include(script, f'__{name.upper()}_SCRIPT__', name + '.js')
-    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'experiments', 'evidence', 'engine'))
+    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'experiments', 'evidence'))
     for marker, content in [('__READER__', reader), ('__READER_SCRIPT__', script),
                             ('__READER_STYLE__', style)]:
         require(template.count(marker) == 1, f'expected exactly one {marker} marker')
         template = template.replace(marker, content)
-    vendor = manifest['vendor']
-    source = (root / vendor['sourcePath']).read_bytes()
-    license_text = (root / vendor['licensePath']).read_bytes()
-    require(digest(source) == vendor['sourceSha256'] and digest(license_text) == vendor['licenseSha256'],
-            'vendored Pretext source or license checksum mismatch')
-    require(template.count('__PRETEXT_SOURCE__') == template.count('__PRETEXT_LICENSE__') == 1,
-            'template must contain exactly one Pretext source and license marker')
-    module = source.decode()
-    require('X1 as prepare' in module and 'Z1 as layout' in module and '</script' not in module.lower(),
-            'vendored Pretext export bindings changed')
-    module += '\n;globalThis.Pretext={prepare:X1,layout:Z1};window.dispatchEvent(new Event("pretext-ready"));\n'
-    template = template.replace('__PRETEXT_SOURCE__', module).replace('__PRETEXT_LICENSE__', license_text.decode())
-    data = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    # Validate the complete evidence bundle, but embed only what the figures use.
+    data = json.dumps(page_data(payload), ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     # JSON lives in a script element: neutralize HTML closing sequences and JS line separators.
     data = data.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     return template.replace(MARKER, data)

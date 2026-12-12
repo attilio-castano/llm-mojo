@@ -2,7 +2,7 @@
 
 Open [the website](https://attilio-castano.github.io/llm-mojo/) or open
 [index.html](index.html) directly from a clone. This one file contains the
-essay, four experiments, the interactive engine and the evidence guide.
+essay, four experiments and the evidence guide.
 No server, model files or network connection are needed to use the figures.
 Links to full studies and source on GitHub require a connection.
 
@@ -24,19 +24,15 @@ Links to full studies and source on GitHub require a connection.
   The [build table](https://attilio-castano.github.io/llm-mojo/#builds) links eleven
   GPU recordings to their source revisions. The builder checks the recorded
   hardware and uses the compiler and runtime versions from each archive.
-- [Engine](https://attilio-castano.github.io/llm-mojo/#view=token) opens the
-  architecture map. Select a component to see its source and evidence.
-  In [Chat](https://attilio-castano.github.io/llm-mojo/#view=start), replay
-  17 tokens and inspect the code behind each stage.
-  [Serving](https://attilio-castano.github.io/llm-mojo/#view=token&route=engine&chapter=serving)
-  follows a batch through 46 steps.
-  [Speed](https://attilio-castano.github.io/llm-mojo/#view=faster) compares two
-  optimization decisions. [Proof](https://attilio-castano.github.io/llm-mojo/#view=contract)
-  traces a token-selection plan. Existing `#view=` links open in this same layout.
 
-The reading pages use ordinary fragment links. A link names a page or a
-figure. Changing a figure in place does not update the URL. In the engine,
-**Copy this view** preserves the selected view, route, component and example.
+The [prediction diagram](https://attilio-castano.github.io/llm-mojo/#one-pass)
+shows how five input IDs become a single new ID. In Scheduling,
+[step through a batch](https://attilio-castano.github.io/llm-mojo/#batch)
+to see how the engine shares each step among eight requests.
+
+Links name a page or a figure. Older `#view=` bookmarks open the corresponding
+figure. A recorded batch step or comparison plan is selected when specified.
+The new links do not encode individual control settings.
 Use Back to return to the paragraph you left. With scripts disabled the
 reading pages appear together as a continuous document with static results.
 
@@ -49,7 +45,6 @@ recorded engine timestamps.
 
 [figures.py](figures.py) derives the web data from the inputs identified in
 [recordings.json](recordings.json). The observations span multiple builds.
-The source revision at the foot of each engine view applies to that view.
 
 | Figure | Inputs and comparison |
 | --- | --- |
@@ -60,29 +55,22 @@ The source revision at the foot of each engine view applies to that view.
 | Scheduling | [Cap study](../../studies/model_generation/engine-prefix-evidence/active-prefill/README.md), 40 blocks, four or eight prefix matches. The timeline and ordered gaps use block 0. The table takes medians of four per-run statistics. |
 | Ending | [Reordered projections](../../studies/model_generation/batch-reordered.md#model-level-diagnostics), arrangements 5 and 8. Decode `history-1` from the token IDs of each free generation. The 32 fixed-input calls have a separate 53-token prefix. |
 
-The source excerpts and checksums in the engine support a different set of
-recordings. The introductory chat and the serving view use different inputs
-from those in the essay.
-
-The conversation is the first turn of selection 3 in the first retained terminal
-block of `studies/model_generation/residual-norm.json.gz`. Its 44 prompt IDs and
-128 generated IDs are decoded with a pinned subset of the original tokenizer.
-The final cache contains 171 processed positions. The retained history also
-contains the pending generated token and two turn-closing IDs.
-
-The serving view preserves all 46 steps from the first non-calibration
-`chunked` run in `studies/model_generation/engine-core-offline.json.gz`.
+The [batch replay](https://attilio-castano.github.io/llm-mojo/#batch) is a
+separate workload from the eight-reader cap study. It preserves all 46 steps
+from the first non-calibration `chunked` run in
+`studies/model_generation/engine-core-offline.json.gz`.
 It uses synchronous reference configuration 27, a fixed 256-row budget,
 128 blocks, and frozen synthetic token requests on actual Metal hardware.
-Lanes show recorded delivered-token progress. Free-block counts are retained;
-the archive does not record physical block identities.
+The figure numbers steps from one, so step 4 corresponds to step ID 3 in
+the archive. The marks show delivered tokens. The recording gives free-block
+counts but omits physical block identities.
 
-The engine’s performance tables use the original four paired blocks and
-their raw samples, with the original calibration thresholds. They retain
-Mojo 1.0 / MAX 26.5 identities. Source excerpts and compiler receipts retain
-their recorded revisions while the active implementation evolves.
+The builder still verifies the archived chat, source excerpts, performance
+comparisons and compiler receipts. Use `python3 -B docs/explorer/build.py --data-only`
+to inspect the full derived records. The page embeds only the data used by its figures.
 
-The compile-time view uses the exact recorded graph constructors from
+The [selection experiment](https://attilio-castano.github.io/llm-mojo/#winner)
+uses the exact recorded graph constructors from
 `tests/reduction_plan_cases.mojo` and the missing-input fixture at the compiler
 receipt's source commit. Its eight-input example remains a historical example;
 the current implementation supports parameterized computation shapes.
@@ -158,8 +146,8 @@ navigation, tries six viewport widths from 320 to 1,360 pixels and opens a
 second copy without JavaScript. Neither Node nor Playwright is part of the
 page or required by GitHub Pages.
 
-`recordings.json` freezes archive hashes, exact selections, source excerpts,
-the tokenizer byte subset, and vendored runtime identities. Its `sourceArchive`
+`recordings.json` freezes archive hashes, exact selections, source excerpts
+and the tokenizer byte subset. Its `sourceArchive`
 entry pins [recorded-sources.json.gz](recorded-sources.json.gz), a compact UTF-8
 source archive extracted from the declared Git commits. Revision/path bindings
 refer to SHA-256-addressed full source blobs. The archive contains exactly the
@@ -183,9 +171,8 @@ Edit the source files and regenerate `index.html` with the command above.
   live in `experiments.js` and `experiments.css`.
 - `evidence.html`, `evidence.js` and `evidence.css` contain the evidence guide
   and the two decision inspectors.
-- `engine.html` and `engine.css` place the five engine views in the reading layout.
-  `explorer.template.html` supplies the document shell and the interactive tools.
-  `build.py` assembles these pieces and embeds the recorded data.
+- `explorer.template.html` supplies the document shell. `build.py` assembles
+  these pieces and embeds the figure data.
 - `twelfth-token.svg` illustrates the repository README. It is separate from the
   standalone website.
 
@@ -257,6 +244,4 @@ On `main`, the workflow uploads only `index.html` and deploys it with GitHub
 Pages. The repository's Pages source is GitHub Actions. Publication neither
 refreshes measurements nor reruns the compiler harness.
 
-The vendored Pretext module supplies responsive title measurement. Its license
-and upstream notices are in `vendor/PRETEXT-LICENSE.txt` and are embedded in the
-standalone page. System fonts keep the page independent of network requests.
+System fonts keep the page independent of network requests.

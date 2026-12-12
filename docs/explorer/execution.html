@@ -29,7 +29,7 @@
   <div class="prose">
     <p>The striking thing about all three changes together is how <em>little</em> the active GPU time moved, from 7.57 to 7.45 ms. Yet the complete token went from 11.01 to 8.37 ms. Saving submission work can pay off even if the GPU does nearly as much arithmetic.</p>
     <p>The combination qualified at all three tested context lengths. Across the nine numerical comparisons, stored values including scores and cache entries agreed byte for byte. All four implementations produced the same tokens in the recorded streaming tests.</p>
-    <p class="sources"><a href="__STUDIES__/residual-norm.md#mechanism">How the fused kernel preserves rounding ↗</a><a href="#view=faster&amp;case=accepted&amp;component=gpu">Inspect the accepted change →</a></p>
+    <p class="sources"><a href="__STUDIES__/residual-norm.md#mechanism">How the fused kernel preserves rounding ↗</a><a href="#width">What if we speed up one operation instead? →</a></p>
   </div>
 
   <section id="width">
@@ -49,7 +49,7 @@
       <h3>Follow-up · advance through the reply</h3>
       <div id="advance-bars"></div>
       <p class="result" id="advance-result" aria-live="polite">With a growing history the reduction was 2.53%.</p>
-      <figcaption>Unprofiled token latency. The first study kept ten samples per arm per block. The follow-up kept 64. Negative percentages mean a slower candidate. The profiler numbers above apply only at 1,024. <a href="#view=faster&amp;case=rejected&amp;component=gpu">Compare all five candidates →</a></figcaption>
+      <figcaption>Unprofiled token latency. The first study kept ten samples per arm per block. The follow-up kept 64. Negative percentages mean a slower candidate. The profiler numbers above apply only at 1,024.</figcaption>
     </figure>
     <div class="prose">
       <p>The original rule required a gain in all four blocks and a median reduction larger than the greater of 5% or the biggest swing between two identical control runs, at <em>every</em> length. No candidate qualified.</p>

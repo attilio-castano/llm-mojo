@@ -54,15 +54,40 @@
     </div>
     <figure class="plate" id="one-pass">
       <div class="pass">
-        <div><strong>The capital of France is<span id="context"></span></strong><small id="row-count">5 input tokens</small></div>
-        <div class="layers" aria-hidden="true"></div>
-        <div class="layers-label">24 layers <span>·</span> 896 numbers per token</div>
-        <div class="scoreline">151,936 scores</div>
-        <div><strong id="choice">Paris</strong><small id="choice-id">Token 12095</small></div>
-        <svg viewBox="0 0 44 216" preserveAspectRatio="none" aria-hidden="true"><path d="M0 209 H20 Q36 209 36 193 V23 Q36 7 20 7 H2 M10 1 L2 7 L10 13"/></svg>
+        <div class="pass-input">
+          <p class="eyeline">Text in context</p>
+          <strong>The capital of France is<span id="context"></span></strong>
+        </div>
+        <div class="prediction">
+          <div>
+            <p class="eyeline">Token IDs → Embedding</p>
+            <div id="input-ids">785 · 6722 · 315 · 9625 · 374</div>
+            <small id="row-count">5 new rows × 896 numbers</small>
+          </div>
+          <div>
+            <p class="eyeline">24 decoder layers</p>
+            <div class="layers" aria-hidden="true"></div>
+            <div class="layer-detail">
+              <span>Attention<small>Reads keys and values</small></span>
+              <span aria-hidden="true">→</span>
+              <span>Feed-forward<small>Transforms each row</small></span>
+            </div>
+          </div>
+          <div class="head">
+            <p class="eyeline">Output head</p>
+            <span>Last row → 151,936 scores</span>
+          </div>
+          <div>
+            <p class="eyeline">Highest score</p>
+            <strong id="choice">Paris</strong> <small id="choice-id">Token 12095</small>
+          </div>
+          <svg viewBox="0 0 40 300" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M1 299 H16 Q38 299 38 277 V23 Q38 1 16 1 H2 M9 -5 L2 1 9 7"/>
+          </svg>
+        </div>
       </div>
       <div class="controls live"><button id="reset-pass" type="button">Start over</button><button id="advance" type="button">Feed Paris back in →</button></div>
-      <figcaption><b>Fig. 2</b> Follow the first few choices of the five-together run. Each answer becomes part of the next question. <a href="#view=token&amp;component=model&amp;stage=2">Inside the model ↗</a></figcaption>
+      <figcaption><b>Fig. 2</b> The tokenizer turns the prompt into five IDs. After the first prediction, only the winning ID goes back through the embedding. Each layer can still read earlier keys and values. <a href="__REPO__/blob/main/docs/walkthrough.md">Follow one token through the code ↗</a></figcaption>
     </figure>
     <div class="prose">
       <p>Each of 24 layers transforms a row of 896 numbers for each token. In the attention part of a layer, a token can consult itself and everything to its left. It cannot consult anything to its right.</p>
@@ -186,7 +211,7 @@
       <p>A mathematical description leaves an extraordinary amount of freedom to the person building the machine.</p>
       <p>Before using that freedom, ask what has to agree. The stored numbers? The next word? The rest of the sentence? The time somebody waits for it?</p>
       <p class="coda">Each answer permits a different design.</p>
-      <aside>I came to systems programming from mathematics. I built llm-mojo on an Apple Silicon Mac to follow a computation from text down to the work of individual GPU threads. <a href="#view=token">Explore the implementation</a> or <a href="__REPO__#run-the-chat">try the same five words on the current engine ↗</a>.</aside>
+      <aside>I came to systems programming from mathematics. I built llm-mojo on an Apple Silicon Mac to follow a computation from text down to the work of individual GPU threads. <a href="__REPO__#run-the-chat">Try the same five words on the current engine ↗</a>.</aside>
     </div>
   </section>
 </article>

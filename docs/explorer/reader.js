@@ -1,5 +1,5 @@
 // Static HTML remains readable with scripts disabled. Fragments select
-// articles, individual figures or a recorded state inside the engine.
+// articles and figures. Old explorer links lead to the corresponding figure.
 (() => {
   const book = $('book');
   const F = DATA.figures;
@@ -13,6 +13,7 @@
     }
     for (const b of buttons) b.addEventListener('click', () => select(+b.value));
     select(initial);
+    return select;
   }
   function slide(id, update) {
     const input = $(id);
@@ -68,7 +69,9 @@
   function feed(n) {
     const text = generations.replies[0];
     $('context').textContent = text.slice(0, n).join('');
-    $('row-count').textContent = (5 + n) + ' tokens in context';
+    const ids = n ? [generations.decisions[0][n - 1].id] : generations.ids;
+    $('input-ids').textContent = ids.join(' · ');
+    $('row-count').textContent = n ? '1 new row × 896 numbers' : '5 new rows × 896 numbers';
     $('choice').textContent = text[n];
     $('choice-id').textContent = 'Token ' + generations.decisions[0][n].id;
     $('advance').textContent = 'Feed “' + text[n].trim() + '” back in →';
@@ -158,7 +161,7 @@
   document.addEventListener('click', event => {
     const link = event.target.closest('a[href^="#"]');
     if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (link.hash === '#reading' || link.hash === '#main') {
+    if (link.hash === '#reading') {
       event.preventDefault();
       const main = document.querySelector(link.hash);
       main.tabIndex = -1;
@@ -177,28 +180,37 @@
     else if (scrollTarget) target.scrollIntoView();
     else window.scrollTo(0, 0);
   }
+  function previousView(params) {
+    const view = params.get('view');
+    if (view === 'contract') {
+      const plans = ['sequential', 'balanced', 'reordered-repeated', 'missing-input'];
+      const index = plans.indexOf(params.get('plan'));
+      if (index >= 0) selectTree(index);
+      return 'winner';
+    }
+    if (view === 'faster') return params.get('case') === 'rejected' ? 'width' : 'launches';
+    if (view === 'start') return 'five';
+    if (params.get('chapter') === 'serving' || params.get('route') === 'engine') {
+      const step = Number(params.get('step'));
+      if (params.has('step') && Number.isInteger(step) && step >= 0 && step < batch.steps.length) {
+        showBatch(step + 1);
+        return 'batch-replay';
+      }
+      return 'batch';
+    }
+    if (['blocks', 'kv'].includes(params.get('component'))) return 'pages';
+    return 'one-pass';
+  }
   function navigate() {
     pause();
-    stopReply();
-    closeInspector();
-    const hash = location.hash.slice(1);
-    const params = new URLSearchParams(hash);
-    const engine = params.has('view');
-    const target = document.getElementById(hash);
-    const page = engine ? $('engine-ui') : target?.closest('[data-page]') || $('essay');
-    for (const item of book.querySelectorAll('[data-page], #engine-ui')) item.hidden = item !== page;
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.has('view')) history.replaceState(history.state, '', '#' + previousView(params));
+    const target = document.getElementById(location.hash.slice(1));
+    const page = target?.closest('[data-page]') || $('essay');
+    for (const item of book.querySelectorAll('[data-page]')) item.hidden = item !== page;
     for (const a of book.querySelectorAll('.mast nav a')) {
-      const active = engine ? a.hash.startsWith('#view=') : a.hash === '#' + (page.dataset.parent || page.id);
-      if (active) a.setAttribute('aria-current', 'page');
+      if (a.hash === '#' + (page.dataset.parent || page.id)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
-    }
-    if (engine) {
-      Object.assign(state, defaults);
-      readHash();
-      render();
-      const guide = params.get('focus') === 'guide' && state.view === 'token';
-      position(guide ? $('guide') : $('reading'), guide);
-      return;
     }
     document.title = (page === $('essay') ? 'The twelfth token' : page.dataset.page) + ' · llm-mojo';
     const anchor = target && target !== page && page.contains(target);

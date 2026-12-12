@@ -162,15 +162,13 @@ class ExplorerEvidenceTests(unittest.TestCase):
         page.feed(html)
         self.assertNotRegex(html, r'__[A-Z_]+__')
         self.assertEqual([key for key, count in page.ids.items() if count != 1], [])
-        self.assertTrue({'essay', 'experiments', 'evidence', 'engine-ui', 'arithmetic',
+        self.assertTrue({'essay', 'experiments', 'evidence', 'batch', 'one-pass', 'arithmetic',
                          'execution', 'memory', 'scheduling'} <= page.ids.keys())
         for target in page.labels:
             self.assertIn(target, page.ids)
         for href in page.links:
             with self.subTest(href=href):
-                if href.startswith('#view='):
-                    self.assertRegex(href, r'^#view=(start|faster|contract|token)(&|$)')
-                elif href.startswith('#'):
+                if href.startswith('#'):
                     self.assertIn(href[1:], page.ids)
                 else:
                     self.assertTrue(href.startswith(self.manifest['repository']), href)
@@ -212,7 +210,7 @@ class ExplorerEvidenceTests(unittest.TestCase):
     def test_modified_pinned_source_and_asset_are_rejected(self):
         asset = self.manifest["assets"]["residualNorm"]["path"]
         for relative in (self.manifest["sourceArchive"]["path"], asset,
-                         self.manifest["vendor"]["sourcePath"]):
+                         self.manifest["assets"]["engineOffline"]["path"]):
             with self.subTest(path=relative), self.copied_inputs() as root:
                 path = root / relative
                 path.write_bytes(path.read_bytes() + b"\nchanged")
@@ -546,6 +544,23 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertEqual(steps[-1]["waiting"], 0)
         self.assertEqual(steps[-1]["blocks_free"], serving["drained"]["free_blocks"])
         self.assertEqual(serving["drained"]["free_blocks"], serving["blocks"])
+
+    def test_scheduling_figure_matches_the_recorded_emissions(self):
+        html = (ROOT / EXPLORER / 'index.html').read_text()
+        data = json.loads(re.search(r'id="explorer-data">(.+?)</script>', html)[1])
+        self.assertNotIn('chat', data)
+        self.assertNotIn('sources', data)
+        replay = data['serving']
+        raw = self.data['serving']
+        self.assertEqual(len(replay['steps']), 46)
+        self.assertEqual(len(raw['requests'][3]['prompt_ids']), 512)
+        self.assertEqual([step['prefill_tokens'] for step in replay['steps'][3:6]], [253, 253, 6])
+        self.assertEqual([step['decode_seqs'] for step in replay['steps'][3:6]], [3, 3, 3])
+        for i, step in enumerate(replay['steps']):
+            ids = [e['request_id'] for e in raw['events'] if e['kind'] == 'token' and e['step_id'] == i]
+            self.assertEqual(step['recipients'], ids)
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertEqual(step['blocks_free'], raw['steps'][i]['blocks_free'])
 
     def check_study_row(self, row, archive, comparison):
         medians, ratios = paired_samples(archive, row["history"], comparison)

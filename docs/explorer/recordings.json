@@ -1,13 +1,5 @@
 {
   "schemaVersion": 1,
-  "vendor": {
-    "sourcePath": "docs/explorer/vendor/pretext.js",
-    "sourceSha256": "c85e755d86d33718e66978d18a2733eb5d11cf44747f58846bd390ed0d6f24e7",
-    "licensePath": "docs/explorer/vendor/PRETEXT-LICENSE.txt",
-    "licenseSha256": "6bbed33f971993e100dea60936f506116047269de04fbbfd700d4a687bb9d1a8",
-    "package": "@chenglou/pretext",
-    "purpose": "Pinned local text layout module, inlined into generated standalone HTML"
-  },
   "repository": "https://github.com/attilio-castano/llm-mojo",
   "sourceRevision": "1bdf3277378a30f48fbfc5086876bf9b5b6d884b",
   "assets": {

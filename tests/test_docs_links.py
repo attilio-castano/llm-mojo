@@ -84,9 +84,7 @@ class DocumentationLinkTests(unittest.TestCase):
             for href in re.findall(r'\]\((' + re.escape(site) + r'[^)\s]*)\)', prose(page.read_text())):
                 fragment = href.removeprefix(site)
                 with self.subTest(page=str(page.relative_to(ROOT)), href=href):
-                    if fragment.startswith('#view='):
-                        self.assertRegex(fragment, r'^#view=(token|start|contract|faster)(&|$)')
-                    elif fragment:
+                    if fragment:
                         self.assertTrue(fragment.startswith('#'))
                         self.assertIn(fragment[1:], ids)
         home = (ROOT / 'README.md').read_text()

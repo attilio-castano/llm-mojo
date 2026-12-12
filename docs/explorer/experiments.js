@@ -56,8 +56,7 @@
   let tree = 2;
   function comparePlans(last) {
     const plans = ['sequential_plan', 'balanced_plan', 'repeated_permuted_plan', 'invalid_plan'];
-    const routes = ['sequential', 'balanced', 'reordered-repeated', 'missing-input'];
-    const plan = DATA.proof.plans.find(p => p.id === plans[tree]);
+    const plan = DATA.plans.find(p => p.id === plans[tree]);
     const scores = [1,4,2,8,3,6,8,last];
     const winners = [], steps = [];
     function winner(a, b) {
@@ -85,15 +84,14 @@
     const verdict = plan.accepted ? `All inputs covered. ID ${root} wins.` :
       `Rejected. Ignoring ID 7 would yield ID ${root}. ${root === full ? 'It happens to agree here.' : 'The real winner is ID ' + full + '.'}`;
     $('tree-result').textContent = verdict + (full === 3 ? ' The smaller ID breaks the tie at 8.' : '');
-    $('inspect-plan').href = `#view=contract&plan=${routes[tree]}&scenario=tie&component=selection`;
   }
-  choose('tree-options', tree, i => { tree = i; comparePlans(+$('last-score').value); });
+  const selectTree = choose('tree-options', tree, i => { tree = i; comparePlans(+$('last-score').value); });
   slide('last-score', comparePlans);
 
   choose('launch-options', 3, i => {
     const [control] = F.profile.fusion;
     const candidate = F.profile.fusion[i];
-    const pair = DATA.studies.accepted.variants[i-1][1];
+    const pair = DATA.fusion[i-1];
     $('launch-grid').innerHTML = commands(control, 'Before') + commands(candidate, 'After');
     const changes = ['', '− 48', '− 23 + 2', '− 48 − 23 + 2'];
     $('launch-count').textContent = `${control.commands} ${changes[i]} = ${candidate.commands} commands`;
@@ -102,7 +100,7 @@
     $('launch-effect').textContent = `Complete-token latency fell by ${pair.reductionPct.toFixed(2)}% at 1,024 cached tokens.`;
   });
   choose('history-options', 1, i => {
-    const screen = DATA.studies.rejected.rows[0].cells[i];
+    const screen = DATA.projections[i];
     const followup = F.advancing[i];
     const labels = ['Original', 'Fixed width'];
     bars('width-bars', screen.controlMs, screen.candidateMs, labels);
@@ -180,15 +178,16 @@
     $('decode-count').textContent = step.decode_seqs + ' decode';
     $('prefill-count').textContent = step.prefill_tokens + ' prefill';
     $('unused-count').textContent = (batch.tokenBudget - step.total_tokens) + ' unused';
-    const emitted = batch.events.filter(e => e.kind === 'token' && e.step_id <= step.step_id);
+    const emitted = batch.steps.slice(0,n).flatMap(s => s.recipients);
     const active = [];
     $('batch-lanes').innerHTML = batch.requests.map((request, i) => {
       const label = 'ABCDEFGH'[i];
-      const tokens = emitted.filter(e => e.request_id === request.request_id);
-      if (tokens.some(e => e.step_id === step.step_id)) active.push(label);
+      const count = emitted.filter(id => id === request.request_id).length;
+      const now = step.recipients.includes(request.request_id);
+      if (now) active.push(label);
       const squares = Array.from({length:request.max_new_tokens}, (_, j) =>
-        !tokens[j] ? '<i></i>' : tokens[j].step_id === step.step_id ? '<i class="now"></i>' : '<i class="past"></i>');
-      return `<div><span>${label}</span><div aria-hidden="true">${squares.join('')}</div><span>${tokens.length} / ${request.max_new_tokens}</span></div>`;
+        j >= count ? '<i></i>' : now && j === count - 1 ? '<i class="now"></i>' : '<i class="past"></i>');
+      return `<div><span>${label}</span><div aria-hidden="true">${squares.join('')}</div><span>${count} / ${request.max_new_tokens}</span></div>`;
     }).join('');
     const recipients = active.length === batch.requests.length ? 'All eight' : active.join(', ');
     $('batch-summary').textContent = `${recipients} ${active.length === 1 ? 'gets' : 'get'} a token. ${step.blocks_free} of ${batch.blocks} cache blocks free.`;

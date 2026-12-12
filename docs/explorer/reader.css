@@ -1,3 +1,14 @@
+* {box-sizing:border-box}
+body {margin:0}
+h1,h2,h3,p {margin-top:0}
+p {margin-bottom:14px}
+a {color:var(--green)}
+button,input {font:inherit}
+button,a,input {touch-action:manipulation}
+button {cursor:pointer}
+button:disabled {cursor:default;opacity:.42}
+:focus-visible {outline:3px solid #98682d;outline-offset:4px}
+
 /* Shared reading column, plates and site navigation. */
 #book {
   --faint: #deded3;
@@ -9,6 +20,7 @@
   --orange: #fbe3d8;
   --panel: #fffef9;
   --paper: #faf9f4;
+  --serif: Georgia, "Times New Roman", serif;
   --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "SFMono-Regular", Menlo, Consolas, monospace;
   --column: 680px;
@@ -68,13 +80,13 @@
 #book figcaption {margin:22px 0 0;color:var(--muted);font:14px/1.56 var(--sans);text-wrap:pretty}
 #book figcaption b {color:var(--ink);font:600 12px var(--mono);margin-right:6px}
 #book figcaption a {white-space:normal}
-#book :where(.reader) button {min-height:38px;padding:7px 14px;border:1px solid var(--faint);border-radius:4px;font:500 14px/1.3 var(--sans);color:var(--green);background:var(--panel)}
-#book :where(.reader) button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:white}
-#book :where(.reader) button:hover:not(:disabled) {border-color:var(--green)}
+#book button {min-height:38px;padding:7px 14px;border:1px solid var(--faint);border-radius:4px;font:500 14px/1.3 var(--sans);color:var(--green);background:var(--panel)}
+#book button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:white}
+#book button:hover:not(:disabled) {border-color:var(--green)}
 #book input[type=range] {accent-color:var(--green);cursor:pointer;min-width:0;height:30px}
-#book.ready :where(.reader) .controls, #book.ready .switch, #book .legend {display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
-#book :where(.reader) .controls {gap:10px;margin:20px auto 0;font-size:14px}
-#book :where(.reader) .controls input {flex:1;max-width:300px}
+#book.ready .controls, #book.ready .switch, #book .legend {display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+#book .controls {gap:10px;margin:20px auto 0;font-size:14px}
+#book .controls input {flex:1;max-width:300px}
 #book .switch {gap:5px;margin:0 auto 24px}
 #book output {font:13px var(--mono);font-variant-numeric:tabular-nums}
 #book .result {text-align:center;margin:20px auto 0;font-size:16px;max-width:600px;text-wrap:balance}
@@ -108,17 +120,26 @@
 #book .common-tail p {font:22px/1.35 var(--serif);min-height:2.7em;text-wrap:balance;margin:6px auto 0}
 #book .common-tail p::after {content:'…';color:var(--muted)}
 #book .plate>.controls:first-child {margin:0 auto 20px;padding-top:0;border:0}
-#book:not(.ready) a[href^="#view="] {display:none}
 
 /* One prediction and its stored context */
-#book .pass {position:relative;width:min(100%,540px);padding-right:48px;margin:auto;display:grid;gap:13px;justify-items:center;text-align:center}
-#book .pass strong {display:block;font:24px/1.25 var(--serif);letter-spacing:-.02em}
-#book .pass small {font:12px var(--mono);color:var(--muted)}
+#book .pass {width:min(100%,550px);margin:auto}
+#book .pass .eyeline {margin:0 0 4px;letter-spacing:.09em}
+#book .pass strong {font:26px/1.18 var(--serif);letter-spacing:-.02em}
+#book .pass small {font:13px/1.5 var(--sans);color:var(--muted)}
 #book #context, #book #choice {color:var(--green);font-style:italic}
-#book .pass svg {position:absolute;height:84%;width:40px;top:6%;right:0;fill:none;stroke:var(--green);stroke-width:1.5}
-#book .layers {width:85%;height:32px;background:repeating-linear-gradient(90deg,var(--green) 0 3%,transparent 3% calc(100% / 24))}
-#book .layers-label {font:13px/1.4 var(--mono)}
-#book .scoreline {padding:5px 15px;border-block:1px solid var(--faint);color:var(--green)}
+#book .pass-input {padding:0 12px 18px 24px;border-bottom:1px solid var(--faint)}
+#book .prediction {position:relative;margin:18px 0 0 5px;padding-right:60px}
+#book .prediction>div {position:relative;padding-left:19px}
+#book .prediction>div:not(:last-of-type) {padding-bottom:23px}
+#book .prediction>div:not(:last-of-type)::before {content:"";position:absolute;top:9px;bottom:-9px;left:0;border-left:1px solid #86ac9d}
+#book .prediction>div::after {content:"";position:absolute;top:4px;left:-4px;width:9px;height:9px;border-radius:50%;background:var(--green)}
+#book #input-ids {color:var(--green);font:15px/1.6 var(--mono)}
+#book .prediction svg {position:absolute;height:calc(100% - 38px);width:38px;top:9px;right:2px;fill:none;stroke:var(--green);stroke-width:1.5;overflow:visible}
+#book .layers {height:27px;background:repeating-linear-gradient(90deg,var(--green) 0 3.4%,transparent 3.4% calc(100% / 24))}
+#book .layer-detail {display:flex;align-items:center;gap:8px;justify-content:space-evenly;margin-top:5px;background:var(--soft);padding:10px 6px;text-align:center}
+#book .layer-detail small {display:block}
+#book .head span, #book .layer-detail span {font:21px/1.25 var(--serif);letter-spacing:-.02em}
+#book #choice-id {margin-left:6px;font:13px var(--mono)}
 #book .work-grid {display:grid;grid-template-columns:1fr 1fr;gap:5%;text-align:center}
 #book .tiles {width:min(100%,260px);margin:18px auto;display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
 #book .tiles i {border-radius:2px;aspect-ratio:1}
@@ -189,15 +210,19 @@
   #book .product-map, #book .comparison-strip div[aria-hidden] {gap:2px}
   #book .comparison-strip span {font-size:11px}
   #book .comparison-strip {font-size:13px}
-  #book .layers-label {font-size:11px}
-  #book :where(.reader) button {min-height:44px;padding:7px 10px;font-size:13px}
+  #book .prediction {padding-right:24px}
+  #book .prediction svg {width:18px}
+  #book .pass .eyeline {font-size:10px}
+  #book #input-ids {font-size:clamp(10px,3.15vw,14px)}
+  #book .layer-detail {gap:3px}
+  #book .head span, #book .layer-detail span {font-size:17px}
+  #book .layer-detail small {font-size:11px}
+  #book button {min-height:44px;padding:7px 10px;font-size:13px}
   #book .result {font-size:15px}
   #book .intervals>div {grid-template-columns:72px 1fr;font-size:13px}
   #book .axis-scale {margin-left:72px;font-size:10px}
-  #book .pass {padding-right:29px}
-  #book .pass svg {width:26px}
   #book .pass strong {font-size:21px}
-  #book :where(.reader) .controls {gap:7px}
+  #book .controls {gap:7px}
   #book .tracks>div {grid-template-columns:56px 1fr;font-size:13px}
   #book .prose .coda {font-size:28px}
   #book .colophon {gap:16px}
