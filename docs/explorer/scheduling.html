@@ -1,0 +1,120 @@
+<article id="scheduling" class="reader experiment" data-page="Scheduling" data-parent="experiments">
+  <header class="title-block">
+    <p class="folio"><a href="#experiments">Experiments</a> / 04 · Scheduling</p>
+    <h1>Who <em>waits</em> for whom?</h1>
+    <p class="deck">Shortening the longest pause can make the 95th percentile worse. The reason is visible in just eight replies.</p>
+  </header>
+
+  <div class="prose">
+    <p>Imagine you’re already reading a reply. The engine needs to process just one new token to keep yours going. Someone else is waiting for the first word of theirs. Getting them started requires reading the uncached part of their prompt, a step called <em>prefill</em>.</p>
+    <p>The engine can put both jobs in the same GPU step. Everyone in that step waits until it finishes. You can divide the prompt into smaller pieces, but the new reader has to wait for the last piece before seeing a word.</p>
+  </div>
+  <section id="batch">
+    <div class="prose">
+      <h2>How do you divide one step?</h2>
+      <p>Watch the engine serve eight requests with room for 256 rows of work per step. By step 4, the first three readers each need one row to continue. That leaves 253 for the fourth reader’s 512-token prompt.</p>
+      <p>Advance twice. The engine reads 253 tokens, another 253, then the last six. Only then does D get a first token. How many have A, B and C received by then?</p>
+    </div>
+    <figure class="plate" id="batch-replay">
+      <div class="controls live">
+        <button id="batch-prev" aria-label="Previous batch step">←</button>
+        <input type="range" id="batch-step" aria-label="Batch step" min="1" max="46" value="4">
+        <button id="batch-next" aria-label="Next batch step">→</button>
+        <output for="batch-step" id="batch-position">4 / 46</output>
+      </div>
+      <div class="live batch-body">
+        <div class="batch-budget" aria-hidden="true"><i id="batch-decode"></i><i id="batch-prefill" class="mixed"></i></div>
+        <div class="key"><span><i class="bound"></i><span id="decode-count"></span></span><span><i class="mixed"></i><span id="prefill-count"></span></span><span id="unused-count"></span></div>
+        <div id="batch-lanes"></div>
+        <div class="controls">
+          <button value="1">Start</button><button value="4">Start D’s prompt</button><button value="16">Eight replies</button><button value="32">First finish</button><button value="46">End</button>
+        </div>
+      </div>
+      <p class="result" id="batch-summary" aria-live="polite">At step 6, A has six tokens, B has five, C has four and D gets its first.</p>
+      <details class="timestamps">
+        <summary>Inspect the recorded step</summary>
+        <p id="batch-record"></p>
+      </details>
+      <figcaption>Each row has room for 32 reply tokens. Dark marks arrived in this step. The bar above shows the division of 256 rows. This separate <a href="__STUDIES__/engine-core.md">Metal study ↗</a> uses synthetic prompts, 128 cache blocks and synchronous reference configuration 27. All eight requests arrived together. <a href="#builds">Check the build →</a></figcaption>
+    </figure>
+  </section>
+
+  <section id="admission">
+    <div class="prose">
+      <h2>Only two fit at once</h2>
+      <p>Now switch to the <a href="#sharing">eight readers</a> who share 1,024 cached positions. Give the engine just 40 memory blocks. The opening document needs 32. Each reader needs three private blocks for 64 more input rows and 15 rows of generation. The scheduler reserves enough room to finish each admitted reply.</p>
+    </div>
+    <figure class="plate" id="reservations">
+      <div class="switch live" id="reader-count" role="group" aria-label="Requests to admit at once">
+        <button value="1">One reader</button><button value="2">Two</button><button value="3">Three</button>
+      </div>
+      <div id="pool" aria-hidden="true"></div>
+      <div class="key"><span><i class="shared-sample"></i>Shared</span><span><i class="bound"></i>Private</span><span><i class="match"></i>Available</span><span><i class="changed"></i>Over capacity</span></div>
+      <p class="result" id="pool-result" aria-live="polite">32 + 2 × 3 = 38 blocks. Two readers fit. A third would need 41.</p>
+      <figcaption>Space required by the full-reuse workload. With two readers, the next waiting request can join as soon as one reader finishes. This arithmetic illustrates the reservation rule.</figcaption>
+    </figure>
+  </section>
+
+  <section id="timeline">
+    <div class="prose">
+      <h2>Watch all eight streams</h2>
+      <p>All eight requests arrive at time zero. An active prefill cap limits how much prompt work the engine mixes into a step that’s also continuing an existing reply. With a cap of 32, a new reader’s 64-token suffix can interrupt the other reader twice. With 16, it can interrupt four times.</p>
+      <p>Try both limits. Compare when A receives its second token with when B receives its first. Switch from the opening 200 milliseconds to the whole batch to see everyone else.</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="stream-cap" role="group" aria-label="Active prefill cap">
+        <button value="0">No cap</button><button value="32">32 rows</button><button value="16">16 rows</button>
+      </div>
+      <div class="switch live" id="stream-window" role="group" aria-label="Interval to display">
+        <button value="1200">Full batch</button><button value="200">First 200 ms</button>
+      </div>
+      <div class="tracks" id="streams"></div>
+      <p class="result" id="stream-result" aria-live="polite">A’s second and B’s first token become available at 107.7 ms.</p>
+      <details class="timestamps">
+        <summary>Inspect all 128 emission times</summary>
+        <div id="emissions"></div>
+      </details>
+      <figcaption>One recorded run per policy, block 0. Each tick is an engine emission. Each request produces the same 16 tokens for all three policies. Each batch computes 632 rows. The policies need 65, 69 and 77 steps respectively. <a href="#gaps">What the clock includes →</a></figcaption>
+    </figure>
+  </section>
+
+  <section id="tails">
+    <div class="prose">
+      <h2>Count the pauses</h2>
+      <p>What if we care about interruptions once someone is reading? Each of eight readers has 15 gaps between tokens. Line up the 120 gaps from shortest to longest. The 95th percentile, or p95, sits near the seventh longest gap.</p>
+      <p>Look at the longest 30. First try eight prefix matches. Then let only four readers match. The others have to read their prompts from the beginning.</p>
+    </div>
+    <figure class="plate" id="percentiles">
+      <div class="switch live" id="gap-matches" role="group" aria-label="Readers matching the cache">
+        <button value="8">8 matches</button><button value="4">4 matches</button>
+      </div>
+      <div class="key"><span><i class="bound"></i>Decode only</span><span><i class="mixed"></i>Also reading a prompt</span></div>
+      <div id="gap-plots"></div>
+      <div class="fallback">
+        <p>With eight matches, p95 fell from 54.42 to 31.60 to 19.99 ms. With four, it rose from 12.79 to 14.47 to 20.16 ms.</p>
+      </div>
+      <figcaption>The longest 30 of 120 gaps in block 0, sorted within each policy. Taller bars are longer waits. The scale is 0–60 ms throughout. The line marks p95. A gap counts as mixed if the step emitting the next token also processed prompt rows.</figcaption>
+      <div id="percentile-table"></div>
+      <p class="result" id="gap-result" aria-live="polite">With eight matches, p95 and the worst gap fall together.</p>
+      <figcaption>The table shows medians of four run statistics in milliseconds. Completion includes queueing and ends when all eight requests finish. The decision rule uses paired ratios and includes time to the first token. <a href="__STUDIES__/engine-prefix-evidence/active-prefill/README.md#results">Full comparison and thresholds ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>With eight matches, seven long interruptions become fourteen shorter ones, then twenty-eight. The seventh longest gap is already an interruption. Making each interruption shorter brings p95 down.</p>
+      <p>With four matches, there are only three long interruptions without a cap. All three sit beyond p95. The 16-row cap turns them into twelve shorter interruptions. Now the seventh longest gap <em>is</em> an interruption. The worst gap falls from 55.41 to 21.45 ms while p95 rises from 12.79 to 20.16 ms.</p>
+      <p>Each comparison keeps the work fixed within a workload. Moving from eight matches to four changes the work from 632 to 4,728 rows. That’s why we compare policies within each group.</p>
+    </div>
+  </section>
+
+  <section id="decision">
+    <div class="prose">
+      <h2>Which policy would you ship?</h2>
+      <p>The 32-row cap cut p95 gaps by 41.9% in the primary eight-match test. It kept completion and p95 time to first token within the study’s 10% allowance. The 16-row cap cut gaps further, but its cost was too uncertain to clear that rule. Larger pools also changed the trade.</p>
+      <p>A later adaptive policy split certain short prompts when memory was tight. It passed its primary test and all twelve checks on cost and worst gaps. A further attempt to account for interruption frequency left some comparisons inconclusive. These remain opt-in experiments.</p>
+      <p>The choice of metric matters as much as the choice of schedule. Here we can give every reader the same words, do the same amount of model work, and still change the experience of reading.</p>
+      <p class="sources"><a href="__STUDIES__/engine-prefix-evidence/adaptive-prefill/README.md">Adaptive policy ↗</a><a href="__STUDIES__/engine-prefix-evidence/frequency-prefill/README.md">Frequency-aware policy ↗</a></p>
+      <nav class="turn-page" aria-label="Continue after scheduling">
+        <a href="#waiting">← Return to the essay</a><a href="#paris">Back to Paris →</a>
+      </nav>
+    </div>
+  </section>
+</article>

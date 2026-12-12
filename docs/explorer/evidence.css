@@ -1,0 +1,62 @@
+#book .directory section {padding:36px 0 14px;border-top:1px solid var(--faint)}
+#book .directory h2 {font-size:clamp(33px,4vw,47px)}
+#book .dossier .title-block h1, #book .directory .title-block h1 {font-size:clamp(41px,8vw,90px)}
+#book .prose .eyeline {color:var(--green);margin-bottom:14px}
+#book .prose code {font: .82em var(--mono)}
+#book .prose .sources {display:flex;flex-wrap:wrap;gap:10px 22px;font:15px/1.5 var(--sans);margin:28px 0}
+#book .key {display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;font:13px var(--sans);margin:12px 0}
+#book .key span {display:flex;align-items:center;gap:7px}
+#book .key i {display:inline-block;width:11px;height:11px}
+#book .decision-grid {display:grid;gap:4px;margin:22px auto 4px}
+#book .decision-grid>div {display:grid;grid-template-columns:115px 1fr;align-items:center;gap:12px}
+#book .decision-grid button {font:13px var(--sans);padding:6px}
+#book .decision-grid>div>div {display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
+#book .decision-grid i {height:30px;cursor:pointer}
+#book .decision-grid i:hover, #book .decision-grid i.selected {outline:2px solid var(--ink);outline-offset:1px}
+#book .decision-grid i.selected {box-shadow:inset 0 0 0 1px var(--panel)}
+#book .bound {background:var(--green)}
+#book .match {background:var(--panel);border:1px solid var(--green)}
+#book .changed {background:repeating-linear-gradient(-45deg,var(--rust) 0 4px,#ffd7b8 4px 6px)}
+#book #decision-reply {max-width:580px;margin:12px auto 0;font:21px/1.5 var(--serif);text-align:center;text-wrap:balance}
+/* Opacity also fades full-color tokens such as the coffee cup. */
+#book #decision-reply span {opacity:.74}
+#book .metrics {display:flex;flex-wrap:wrap;gap:22px 10px;margin:26px 0;text-align:center}
+#book .metrics div {flex:1 1 20%}
+#book .metrics dt {color:var(--muted);font-size:14px}
+#book .metrics dd {margin:4px 0 0;font:500 clamp(17px,2vw,24px)/1.15 var(--mono);letter-spacing:-.055em;color:var(--green)}
+#book .pair-bars {display:grid;grid-template-columns:repeat(32,1fr);gap:3px;align-items:end;height:143px;margin:0 auto 16px;background:linear-gradient(var(--faint) 1px,transparent 1px) 0 0/100% 50%;border-bottom:1px solid var(--faint)}
+#book .pair-bars i:not(.changed) {background:var(--green)}
+#book .pair-bars i.selected {outline:2px solid var(--ink);outline-offset:2px}
+#book:not(.ready) :is(.pair-bars,.interactive-hint,.tiles,.tracks,.decision-grid) {display:none}
+@media(max-width:700px) {
+  #book #decision-reply {font-size:18px}
+  #book .metrics div {flex-basis:40%}
+  #book .decision-grid>div {grid-template-columns:82px 1fr;gap:8px}
+  #book .decision-grid button {font-size:12px;padding:4px 1px}
+  #book .decision-grid>div>div {gap:1px}
+  #book .decision-grid i {height:32px}
+  #book .decision-grid i.selected {outline-offset:0}
+  #book .pair-bars {gap:2px}
+  #book .key {justify-content:flex-start}
+}
+
+#book .run-line {display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:baseline;margin:24px auto}
+#book .run-line span {font:13px var(--mono);color:var(--muted)}
+#book .run-line p {margin:0;font:22px/1.45 var(--serif);text-wrap:pretty}
+#book #rerun-figure .comparison-strip {margin-bottom:12px}
+@media(max-width:600px) {
+  #book .run-line {grid-template-columns:1fr;gap:6px}
+  #book .run-line p {font-size:19px}
+  #book #rerun-options button {font-size:12px;padding-inline:7px}
+}
+
+#book .builds {width:100%;border-collapse:collapse;text-align:left;margin:28px 0 42px;font:15px/1.4 var(--sans);letter-spacing:0}
+#book .builds :is(td,th) {border-bottom:1px solid var(--faint);padding:11px 8px 11px 0}
+#book .builds th {font:inherit;white-space:normal}
+#book .builds thead th {font-weight:600}
+#book .builds td {font:14px var(--mono);white-space:nowrap}
+#book .builds :last-child:is(th,td) {text-align:right;padding-right:0}
+@media(max-width:600px) {
+  #book .builds {font-size:13px}
+  #book .builds td {font-size:11px;letter-spacing:-.035em}
+}

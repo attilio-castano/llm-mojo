@@ -7,7 +7,11 @@ numerical policy developed. The [runtime guide](../../docs/generation.md)
 describes current behavior; each study keeps its evidence, limits and
 reproduction commands.
 
-**Status** says what each result means for the engine today:
+The [evidence guide](https://attilio-castano.github.io/llm-mojo/#evidence)
+connects the figures in *The twelfth token* to these studies. The
+[study index](../README.md) groups them by experiment.
+
+**Status** says what each result means for the engine today.
 
 - **Current**: describes the runtime as it runs today.
 - **Promoted**: its candidate is part of Fast.
@@ -23,6 +27,7 @@ reproduction commands.
 | Study | Status | What it establishes |
 | --- | --- | --- |
 | [Fast runtime](runtime.md) | Current | All 24 layers, native generation, the eleven measured multi-row configuration cells and HF numerical diagnostics |
+| [README prompt rerun](runtime-prompt-replay.json) | Diagnostic | A [later build](../../docs/explorer/README.md#repeat-the-prompt) first diverged at token nine across whole and split prompts. The [original pair](runtime-generations.csv) first diverged at twelve. |
 | [MAX matmul in resident chat prefill](max-prefill.md) | Diagnostic | Opt-in 24-layer MLP comparison at 17, 257 and 1,024 prompt tokens, with first-token latency and full final logits |
 | [Terminal chat](chat.md) | Current | Session state, exact token history, persistent caches, controls and measured cache reuse |
 | [Mojo EngineCore with compiled MAX models](chat.md#mojo-enginecore-with-compiled-max-models) | Current | Interactive chat and local batches with resident MAX pages, three full-model MLP choices, and exact logits on scheduler-built steps |

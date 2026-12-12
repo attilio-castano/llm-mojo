@@ -6,11 +6,13 @@ run a model, compile Mojo, or turn a browser illustration into compiler evidence
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 import copy
+import csv
 import gzip
 import hashlib
 from html.parser import HTMLParser
 from importlib import util
 import json
+import re
 from pathlib import Path
 import shutil
 import statistics
@@ -18,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,9 +65,20 @@ class RuntimeResources(HTMLParser):
     def __init__(self):
         super().__init__()
         self.urls = []
+        self.ids = Counter()
+        self.links = []
+        self.labels = []
 
     def handle_starttag(self, tag, attributes):
         attributes = dict(attributes)
+        if 'id' in attributes:
+            self.ids[attributes['id']] += 1
+        if tag == 'a' and 'href' in attributes:
+            self.links.append(attributes['href'])
+        if 'for' in attributes:
+            self.labels.extend(attributes['for'].split())
+        if 'aria-labelledby' in attributes:
+            self.labels.extend(attributes['aria-labelledby'].split())
         if tag in {"script", "img", "iframe", "audio", "video", "source"} and "src" in attributes:
             self.urls.append(attributes["src"])
         if tag == "link" and attributes.get("rel") in {"stylesheet", "preload", "modulepreload"}:
@@ -118,6 +132,15 @@ class ExplorerEvidenceTests(unittest.TestCase):
             cwd=root, capture_output=True, text=True, timeout=45,
         )
 
+    def test_builder_imports_its_sibling_when_run_from_another_directory(self):
+        builder_path = ROOT / EXPLORER / 'build.py'
+        with tempfile.TemporaryDirectory() as directory:
+            check = subprocess.run(
+                [sys.executable, '-I', '-B', str(builder_path), '--help'],
+                cwd=directory, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(check.returncode, 0, check.stderr)
+
     def test_generated_page_is_current_and_deterministic(self):
         first = builder.render(ROOT)
         self.assertEqual(first, builder.render(ROOT))
@@ -133,6 +156,47 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertNotIn("__EXPLORER_DATA__", html)
         self.assertNotRegex(html, r"@import\s|url\(\s*['\"]?https?://")
 
+    def test_reading_routes_and_accessible_references_resolve(self):
+        page = RuntimeResources()
+        html = (ROOT / EXPLORER / 'index.html').read_text()
+        page.feed(html)
+        self.assertNotRegex(html, r'__[A-Z_]+__')
+        self.assertEqual([key for key, count in page.ids.items() if count != 1], [])
+        self.assertTrue({'essay', 'experiments', 'evidence', 'batch', 'one-pass', 'arithmetic',
+                         'execution', 'memory', 'scheduling'} <= page.ids.keys())
+        for target in page.labels:
+            self.assertIn(target, page.ids)
+        for href in page.links:
+            with self.subTest(href=href):
+                if href.startswith('#'):
+                    self.assertIn(href[1:], page.ids)
+                else:
+                    self.assertTrue(href.startswith(self.manifest['repository']), href)
+        for name in ('reader', 'experiments', 'evidence'):
+            script = (ROOT / EXPLORER / f'{name}.js').read_text()
+            for target in re.findall(r"(?:\$|choose|slide|tracks|phrase)\('([\w-]+)'", script):
+                self.assertIn(target, page.ids, name)
+
+    def test_opening_figure_has_the_recorded_text_without_scripts(self):
+        source = (ROOT / EXPLORER / 'essay.html').read_text()
+        generations = self.data['figures']['generations']
+        for side, words in zip('ab', generations['replies']):
+            excerpt = re.search(fr'<p id="reply-{side}">(.+?)</p>', source)[1]
+            self.assertEqual(re.sub('<[^>]+>', '', excerpt), ''.join(words[:18]).strip())
+            self.assertIn('<mark>' + words[11].strip() + '</mark>', excerpt)
+        self.assertEqual(re.findall(r'<span>(\w+)<small>(\d+)</small></span>', source),
+                         [(t.strip(), str(i)) for t, i in zip(generations['prompt'], generations['ids'])])
+
+    def test_readme_illustration_matches_both_recordings(self):
+        generations = self.data['figures']['generations']
+        drawing = ElementTree.parse(ROOT / EXPLORER / 'twelfth-token.svg')
+        words = [el.text for el in drawing.iter('{http://www.w3.org/2000/svg}text')]
+        self.assertEqual(' '.join(words[:5]), generations['prompts'][0])
+        self.assertEqual(words[5:7], ['FIVE TOGETHER', 'FOUR, THEN ONE'])
+        self.assertEqual(len(words), 15)
+        for i, reply in enumerate(generations['replies'][:2]):
+            self.assertEqual(' '.join(words[7+4*i:11+4*i]), ''.join(reply[:18]).strip())
+
     def test_check_rejects_stale_html_without_overwriting_it(self):
         with self.copied_inputs() as root:
             page = root / EXPLORER / "index.html"
@@ -146,7 +210,7 @@ class ExplorerEvidenceTests(unittest.TestCase):
     def test_modified_pinned_source_and_asset_are_rejected(self):
         asset = self.manifest["assets"]["residualNorm"]["path"]
         for relative in (self.manifest["sourceArchive"]["path"], asset,
-                         self.manifest["vendor"]["sourcePath"]):
+                         self.manifest["assets"]["engineOffline"]["path"]):
             with self.subTest(path=relative), self.copied_inputs() as root:
                 path = root / relative
                 path.write_bytes(path.read_bytes() + b"\nchanged")
@@ -300,6 +364,125 @@ class ExplorerEvidenceTests(unittest.TestCase):
                                  f'{self.manifest["repository"]}/blob/{record["revision"]}/{path}'
                                  f'#L{record["startLine"]}')
 
+    def test_evidence_decodes_all_six_recorded_continuations(self):
+        f = self.data["figures"]["generations"]
+        with (ROOT / "studies/model_generation/runtime-generations.csv").open() as source:
+            rows = list(csv.DictReader(source))
+        self.assertEqual([r["text"] for r in rows], ["".join(tokens) for tokens in f["replies"]])
+        self.assertEqual([r["prompt"] for r in rows], [p for p in f["prompts"] for _ in range(2)])
+        self.assertEqual(f["replies"][2][4:8], [" two", "-w", "he", "eled"])
+        self.assertEqual(f["replies"][4], ["☕"] * 32)
+        self.assertEqual(f["replies"][4], f["replies"][5])
+        source = (ROOT / EXPLORER / "evidence.html").read_text()
+        fallback = re.search(r'<p id="decision-reply">(.+?)</p>', source)[1]
+        self.assertEqual(re.sub("<[^>]+>", "", fallback), rows[0]["text"].strip())
+
+    def test_twelfth_token_and_same_history_bound(self):
+        f = self.data["figures"]["generations"]
+        self.assertEqual("".join(f["prompt"]), "The capital of France is")
+        self.assertEqual([tokens[11] for tokens in f["replies"][:2]], [" third", " second"])
+        # The CSV also contains intermediate prompt chunks. Keep the last
+        # 32 scheduled endpoints per history, including its first prediction.
+        histories = defaultdict(list)
+        with (ROOT / "studies/model_generation/runtime-predictions.csv").open() as source:
+            for r in csv.DictReader(source):
+                if (r["run"], r["mode"], r["comparison"]) == (
+                    "generation-history", "scheduled", "hf_same_history"
+                ):
+                    histories[r["case"]].append(dict(id=int(r["token"]), reference=int(r["reference_token"]),
+                                                      margin=float(r["reference_margin"]), error=float(r["max_abs"])))
+        expected = [histories[f"history-{i}"][-32:] for i in range(6)]
+        self.assertEqual(f["decisions"], expected)
+        self.assertEqual(f["counts"], dict(bound=154, match=37, changed=1))
+        self.assertEqual([expected[0][i]["margin"] for i in (0, 4, 11)], [.75, .5, 0])
+        self.assertTrue(all(expected[0][i]["error"] == .25 for i in (0, 4, 11)))
+
+    def test_fixed_input_and_free_continuations_stay_separate(self):
+        order = self.data["figures"]["order"]
+        a, b = order["replies"]
+        self.assertEqual([i for i in range(32) if a[i] != b[i]], list(range(8, 32)))
+        self.assertEqual("".join(b[8:12]), " the world by population")
+        self.assertEqual([c["call"] for c in order["fixed"] if c["before"] != c["after"]], [22])
+        self.assertEqual([order["fixed"][i]["differing"] for i in (19, 21)], [151157, 134752])
+
+    def test_prompt_rerun_preserves_build_and_schedule_boundaries(self):
+        figures = self.data["figures"]
+        original = figures["generations"]
+        replay = read_json(ROOT / self.manifest["assets"]["promptReplay"]["path"])
+        whole, split = replay["records"]
+        self.assertEqual(whole["tokens"], [x["id"] for x in original["decisions"][0]])
+        self.assertEqual(split["tokens"], figures["order"]["ids"][1])
+        self.assertEqual([i for i, pair in enumerate(zip(whole["tokens"], split["tokens"]))
+                          if pair[0] != pair[1]], list(range(8, 32)))
+        text = (ROOT / EXPLORER / "evidence.html").read_text()
+        for side, tokens in zip(("whole", "split"), figures["replay"]["replies"]):
+            excerpt = re.search(fr'<p id="rerun-{side}">(.+?)</p>', text)[1]
+            self.assertEqual(re.sub("<[^>]+>", "", excerpt), "".join(tokens[:tokens.index(".", 8)+1]).strip())
+            self.assertIn(">" + tokens[8].strip() + "</mark>", excerpt)
+        self.assertEqual(whole["prefill"], [{"offset": 0, "configuration": 0}])
+        self.assertEqual(split["prefill"][-1], {"offset": 4, "configuration": 26})
+        split["prefill"][-1]["configuration"] = 0
+        tokenizer = self.manifest["tokenizer"]
+
+        def decode(ids):
+            return [bytes.fromhex(tokenizer["pieces"][str(i)]).decode() for i in ids]
+
+        with self.assertRaisesRegex(ValueError, "replay route"):
+            builder.figures.prompt_replay(
+                replay, builder.load_asset(ROOT, self.manifest, "generation"),
+                figures["order"], tokenizer, decode,
+            )
+
+    def test_gpu_table_requires_the_recorded_platform_and_build(self):
+        runs = self.data["runs"]
+        self.assertEqual(set(runs), set(builder.GPU_RUNS))
+        html = (ROOT / EXPLORER / "index.html").read_text()
+        for name, run in runs.items():
+            with self.subTest(name=name):
+                self.assertEqual(run["device"], "Apple M4 Pro / metal")
+                recent = name in {"prefix", "caps", "promptReplay"}
+                versions = ("1.1.0", "26.6.0") if recent else ("1.0.0", "26.5.0")
+                self.assertEqual((run["mojo"], run["max"]), versions)
+                self.assertIn('/commit/' + run["revision"], html)
+                self.assertIn('/blob/main/' + self.manifest["assets"][name]["path"], html)
+        build = copy.deepcopy(self.archives["residualNorm"]["timing"]["build"])
+        build["environment"]["hardware"]["gpu_api"] = "cpu"
+        with self.assertRaisesRegex(ValueError, "device"):
+            builder.run_identity({"build": build})
+
+    def test_measured_figures_match_the_published_studies(self):
+        f = self.data["figures"]
+        self.assertEqual(f["arithmetic"]["probes"][2][5]["rows"], [4])
+        self.assertEqual(Counter(r["nearer"] for r in f["arithmetic"]["sums"]), dict(native=5, upstream=5))
+        self.assertEqual([c["commands"] for c in f["profile"]["fusion"]], [314, 266, 293, 245])
+        self.assertEqual([round(c["active"], 3) for c in f["profile"]["fusion"]],
+                         [7.572, 7.496, 7.623, 7.445])
+        self.assertEqual([round(c["projections"], 3) for c in f["profile"]["widths"]], [6.322, 4.957])
+        self.assertEqual([round(x["ratio"], 3) for x in f["policies"][:3]], [2.389, 5.737, 5.979])
+        self.assertEqual([x["result"] for x in f["policies"][3:]], ["inconclusive"] * 2)
+        self.assertEqual([round((1-x["ratio"])*100, 2) for x in f["advancing"]], [.76, 2.53, 11.26])
+        self.assertEqual([round(x["ratio"], 3) for x in f["paging"][3968][32]], [2.807, .987, 1.010])
+        self.assertEqual([round(x[1]["reductionPct"], 2)
+                          for x in self.data["studies"]["accepted"]["variants"]], [11.69, 10.64, 24.51])
+        self.assertEqual([round(x, 6) for x in f["reuse"][8]], [.108679, .191188])
+        full, half = f["schedule"][8], f["schedule"][4]
+        for workload in (full, half):
+            for comparison in workload.values():
+                gaps = sorted(b - a for times in comparison["timing"] for a, b in zip(times, times[1:]))
+                self.assertEqual(len(gaps), 120)
+                self.assertEqual(len(comparison["ordered"]), 120)
+                for gap, (observed, mixed) in zip(gaps, comparison["ordered"]):
+                    # Each endpoint is rounded to 0.0001 ms for the timeline.
+                    self.assertAlmostEqual(gap, observed, delta=.000101)
+                    self.assertIsInstance(mixed, bool)
+                self.assertEqual(sum(mixed for _, mixed in comparison["ordered"]), comparison["mixed"])
+        caps = (0, 32, 16)
+        self.assertEqual([round(full[c]["p95"], 2) for c in caps], [54.42, 31.60, 19.99])
+        self.assertEqual([round(half[c]["worst"], 2) for c in caps], [55.41, 32.23, 21.45])
+        self.assertEqual([half[c]["mixed"] for c in caps], [3, 6, 12])
+        self.assertEqual([round(full[c]["timing"][0][1], 1) for c in caps], [107.7, 87.9, 74.0])
+        self.assertEqual([round(full[c]["timing"][1][0], 1) for c in caps], [107.7, 120.8, 136.3])
+
     def test_chat_uses_one_recorded_turn_and_preserves_pending_token(self):
         archive = self.archives["residualNorm"]
         arm = next(arm for arm in archive["terminal"]["blocks"][0]["arms"]
@@ -361,6 +544,23 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertEqual(steps[-1]["waiting"], 0)
         self.assertEqual(steps[-1]["blocks_free"], serving["drained"]["free_blocks"])
         self.assertEqual(serving["drained"]["free_blocks"], serving["blocks"])
+
+    def test_scheduling_figure_matches_the_recorded_emissions(self):
+        html = (ROOT / EXPLORER / 'index.html').read_text()
+        data = json.loads(re.search(r'id="explorer-data">(.+?)</script>', html)[1])
+        self.assertNotIn('chat', data)
+        self.assertNotIn('sources', data)
+        replay = data['serving']
+        raw = self.data['serving']
+        self.assertEqual(len(replay['steps']), 46)
+        self.assertEqual(len(raw['requests'][3]['prompt_ids']), 512)
+        self.assertEqual([step['prefill_tokens'] for step in replay['steps'][3:6]], [253, 253, 6])
+        self.assertEqual([step['decode_seqs'] for step in replay['steps'][3:6]], [3, 3, 3])
+        for i, step in enumerate(replay['steps']):
+            ids = [e['request_id'] for e in raw['events'] if e['kind'] == 'token' and e['step_id'] == i]
+            self.assertEqual(step['recipients'], ids)
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertEqual(step['blocks_free'], raw['steps'][i]['blocks_free'])
 
     def check_study_row(self, row, archive, comparison):
         medians, ratios = paired_samples(archive, row["history"], comparison)

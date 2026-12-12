@@ -64,6 +64,33 @@ class DocumentationLinkTests(unittest.TestCase):
         self.assertGreater(checked, 500)
         self.assertEqual(broken, [])
 
+    def test_website_links_to_the_repository(self):
+        html = (ROOT / 'docs/explorer/index.html').read_text()
+        repo = 'https://github.com/attilio-castano/llm-mojo/blob/main/'
+        paths = re.findall(r'href="' + re.escape(repo) + r'([^"]+)"', html)
+        self.assertGreater(len(paths), 12)
+        for path in paths:
+            location, _, anchor = path.partition('#')
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / location).is_file())
+                if anchor:
+                    self.assertIn(anchor, anchors(ROOT / location))
+
+    def test_reading_links_land_on_real_pages_and_figures(self):
+        html = (ROOT / 'docs/explorer/index.html').read_text()
+        ids = set(re.findall(r'\bid="([\w-]+)"', html))
+        site = 'https://attilio-castano.github.io/llm-mojo/'
+        for page in pages():
+            for href in re.findall(r'\]\((' + re.escape(site) + r'[^)\s]*)\)', prose(page.read_text())):
+                fragment = href.removeprefix(site)
+                with self.subTest(page=str(page.relative_to(ROOT)), href=href):
+                    if fragment:
+                        self.assertTrue(fragment.startswith('#'))
+                        self.assertIn(fragment[1:], ids)
+        home = (ROOT / 'README.md').read_text()
+        for route in ('arithmetic', 'execution', 'memory', 'scheduling', 'bounds'):
+            self.assertIn(site + '#' + route, home)
+
     def test_every_page_is_reachable_from_the_readme(self):
         reached, queue = set(), [ROOT / 'README.md']
         while queue:

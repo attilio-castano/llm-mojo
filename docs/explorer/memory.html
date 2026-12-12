@@ -1,0 +1,97 @@
+<article id="memory" class="reader experiment" data-page="Memory" data-parent="experiments">
+  <header class="title-block">
+    <p class="folio"><a href="#experiments">Experiments</a> / 03 · Memory</p>
+    <h1>Read the document <em>once</em></h1>
+    <p class="deck">Eight people ask different questions about the same text. How much work can the engine safely share?</p>
+  </header>
+
+  <div class="prose">
+    <p>When the model reads a word, each layer leaves behind keys and values that future words can consult. This is the KV cache. In Qwen2.5-0.5B-Instruct, fourteen query heads share just two sets of keys and values.</p>
+    <p>At each position, count two arrays, 24 layers, two KV heads, 64 numbers per head and two bytes per BF16 number. That’s 2 × 24 × 2 × 64 × 2 = 12,288 bytes.</p>
+  </div>
+  <figure class="plate" id="capacity">
+    <div class="controls live"><label for="positions">Stored positions</label><input type="range" min="1" max="4096" id="positions" value="1024"><output for="positions" id="position-count">1,024</output></div>
+    <div id="storage" aria-hidden="true"></div>
+    <dl class="metrics">
+      <div><dt>KV data</dt><dd id="kv-size">12 MiB</dd></div>
+      <div><dt>Blocks of 32</dt><dd id="kv-blocks">32</dd></div>
+      <div><dt>Unused slots</dt><dd id="kv-slack">0</dd></div>
+    </dl>
+    <figcaption>One conversation. Each rectangle holds 32 positions, or 384 KiB. At 4,096 positions the stored tensors take 48 MiB. This is a calculation from the model shape. It excludes weights, workspaces, table entries and any extra capacity reserved for future output.</figcaption>
+  </figure>
+  <div class="prose">
+    <p>We rarely know how long a reply will be. Reserving room for 4,096 tokens for everyone would leave most of that room empty during short chats. Instead, divide memory into blocks. Keep a small table for each conversation that says where its blocks live.</p>
+  </div>
+
+  <section id="pages">
+    <div class="prose">
+      <h2>Move the blocks, keep the order</h2>
+      <p>Imagine four blocks, A through D. The thirty-third token lives at the start of B. Move B and see what the engine needs to remember to find it again.</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="mapping-options" role="group" aria-label="Location of four blocks">
+        <button value="0">In order</button><button value="1">Scattered</button>
+      </div>
+      <div class="address-map">
+        <div class="eyeline">Order in the conversation</div><div id="logical-order"></div>
+        <svg viewBox="0 0 400 80" id="address-lines" aria-hidden="true" preserveAspectRatio="none"></svg>
+        <div id="physical-order"></div><div class="eyeline">Location in the pool</div>
+      </div>
+      <div class="controls live"><label for="address">Token number</label><input id="address" type="range" min="1" max="128" value="33"><output for="address" id="address-number">33</output></div>
+      <p class="result" id="address-result" aria-live="polite">Token 33 is in block B, at offset 0. The table locates B in the pool.</p>
+      <figcaption>Illustrative address translation with 32 positions per block. Token numbers start at one. Physical block numbers and offsets start at zero. The order in which attention visits past tokens can stay fixed. <a href="#batch-replay">Inspect block accounting in a recorded batch →</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>There’s a price. Before the GPU can read a key it may have to read the address of its block. In the original kernel, a group of threads worked on every 32nd key. With 32 slots per block, <em>each key</em> came from a different block.</p>
+      <p>The fix was to copy the offsets into fast memory shared by the thread group up front. Each group could then walk its keys in one loop, in the original numerical order.</p>
+    </div>
+    <figure class="plate" id="page-cost">
+      <div id="block-sizes" class="switch live" role="group" aria-label="Positions per block">
+        <button value="32">32 slots</button><button value="64">64 slots</button><button value="128">128 slots</button>
+      </div>
+      <div id="block-context" class="switch live" role="group" aria-label="History length per sequence">
+        <button value="64">64 cached</button><button value="1024">1,024</button><button value="3968">3,968</button>
+      </div>
+      <h3>Look up the next block during the walk</h3>
+      <div id="block-old"></div>
+      <h3>Load offsets first, then walk the keys</h3>
+      <div id="block-new"></div>
+      <p class="result" id="block-result" aria-live="polite">At 3,968 cached tokens, 32-slot blocks took 2.81× the time of one large block in the first test. The second test found no measurable slowdown here.</p>
+      <figcaption>One decode step for 64 conversations on M4 Pro / Metal. Both screens compare slot-major layouts against their own one-large-block control. Each pair starts at zero. Ratios pair the blocks of samples before aggregation. <a href="__STUDIES__/paged-kv.md">First screen ↗</a> · <a href="__STUDIES__/paged-kv-loop.md">Rerun ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>In the second screen all six layouts cleared the study’s rule across 35 workloads. The smallest, 32 slots with each position’s entries together, also passed a fresh confirmation. This is how the engine got its block size.</p>
+    </div>
+  </section>
+
+  <section id="sharing">
+    <div class="prose">
+      <h2>Eight questions, one prefix</h2>
+      <p>Now let several tables point to the same blocks. Tokens in a shared opening paragraph can only see earlier tokens and themselves. The questions that come later cannot affect them.</p>
+      <p>In the native cache study, a setup request first made 1,024 positions available for reuse. Eight readers then arrived together, each with 1,024 initial tokens and 64 more of their own. Each received 16 generated tokens. How many readers start with the stored prefix?</p>
+    </div>
+    <figure class="plate">
+      <div id="matching" class="switch live" role="group" aria-label="Requests matching the stored prefix">
+        <button value="0">None</button><button value="4">4 of 8</button><button value="8">All eight</button>
+      </div>
+      <div class="key"><span><i class="shared-sample"></i>Reuse the same 32 blocks</span><span><i class="bound"></i>Compute new rows</span></div>
+      <div id="shared-readers" aria-hidden="true"></div>
+      <dl class="metrics">
+        <div><dt>Reused rows</dt><dd id="saved-rows">8,192</dd></div>
+        <div><dt>Computed rows</dt><dd id="new-rows">632</dd></div>
+        <div><dt>Reply tokens</dt><dd>128</dd></div>
+      </dl>
+      <p id="reused-time" class="result" aria-live="polite">With eight matches, the batch took 10.9% of the time with reuse disabled. Including setup and handoff, the whole episode took 19.1%.</p>
+      <figcaption>The eight lines show the amount of work per request. Times are medians of four paired ratios for a 384-block pool. Both arms process the same setup request. The control then clears the cache. The full episode ends before final cleanup. <a href="__STUDIES__/engine-prefix-evidence/README.md">Timing and provenance ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>Why 632? Each matching reader needs 64 prompt rows and 15 more for generation. The last output never needs to go back into the model. That’s 8 × 79 rows, down from 8 × 1,103. When no prefix matched, the study couldn’t resolve a time difference.</p>
+      <p>The cache shares only completed, immutable blocks. It checks the entire prefix of token IDs, the engine namespace and the request salt. A different opening sentence invalidates a match even if the last paragraph is identical. Each request writes to its own tail. The final prompt query still runs.</p>
+      <p>There’s a twist. With only 40 blocks and eight matches, reuse made the batch finish sooner. But the gap near the slow end of the token stream grew from 13.16 to 53.58 ms. To see why, watch the scheduler.</p>
+      <p class="sources"><a href="__STUDIES__/engine-core.md#prefix-caching-retained-bounded-results">Check the opt-in cache policy ↗</a><a href="#gaps">How token gaps are measured →</a></p>
+      <nav class="turn-page" aria-label="Continue after memory">
+        <a href="#remember">← Return to the essay</a><a href="#scheduling">04 · Scheduling →</a>
+      </nav>
+    </div>
+  </section>
+</article>

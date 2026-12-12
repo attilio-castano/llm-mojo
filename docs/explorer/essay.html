@@ -1,0 +1,217 @@
+<article id="essay" class="reader" data-page="Essay">
+  <header class="title-block">
+    <p class="folio">An inference engine in Mojo <span>·</span> Apple Silicon</p>
+    <h1>The <em>twelfth</em> token</h1>
+    <p class="deck">How much can we change the way a language model runs without changing what it says?</p>
+  </header>
+
+  <figure class="spread opening" id="five">
+    <div class="prompt-ids" aria-label="The capital of France is, split into five input tokens">
+      <span>The<small>785</small></span><span>capital<small>6722</small></span><span>of<small>315</small></span><span>France<small>9625</small></span><span>is<small>374</small></span>
+    </div>
+    <svg class="fork" viewBox="0 0 800 44" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M400 0 C400 34 200 8 200 40"/><path d="M400 0 C400 34 600 8 600 40"/>
+      <circle cx="200" cy="40" r="3"/><circle cx="600" cy="40" r="3"/>
+    </svg>
+    <div class="twins">
+      <div class="strand">
+        <div class="legend"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Five together</div>
+        <p id="reply-a">Paris. It is the largest city in Europe and the <mark>third</mark> largest city in the world.</p>
+      </div>
+      <div class="strand">
+        <div class="legend"><span class="glyph split" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Four, then one</div>
+        <p id="reply-b">Paris. It is the largest city in Europe and the <mark>second</mark> largest city in the world.</p>
+      </div>
+    </div>
+    <div class="playback live">
+      <button id="replay" type="button">Replay</button>
+      <div class="scrub"><input id="cursor" type="range" min="1" max="32" value="18" aria-label="Generated tokens shown"><button id="jump" type="button" aria-label="Jump to token 12">12</button></div>
+      <output id="position" for="cursor">18 / 32</output>
+    </div>
+    <div class="common-tail" id="common-tail" hidden>
+      <span class="eyeline">Both continue</span>
+      <p id="reply-tail"></p>
+    </div>
+    <figcaption><b>Fig. 1</b> Two recorded replies. The twelfth token differs. The next twenty agree again. <a href="#recording">Inspect the runs ↗</a></figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>I gave a language model five tokens, the pieces of text it reads. Then I gave it the same five tokens again, this time sending the last one through the model on its own.</p>
+    <p>Same weights. Same GPU. The program always picked the highest score, without a random draw. Both city rankings were wrong. What surprised me was <em>when</em> they parted ways.</p>
+    <p>By then the machine had spent eleven steps doing apparently the same thing. Where could a difference have been hiding?</p>
+    <p>I built an inference engine in Mojo to understand how a trained model runs on the GPU in my MacBook. I wanted to know where the time goes, what the machine has to remember and which parts I could rearrange.</p>
+  </div>
+
+  <nav class="contents" aria-label="In this essay">
+    <a href="#sentence">One prediction</a><a href="#remember">Memory</a><a href="#lead">Arithmetic</a><a href="#faster">Speed</a><a href="#waiting">Two readers</a><a href="#paris">Back to Paris</a>
+  </nav>
+
+  <section id="sentence">
+    <div class="prose">
+      <h2>A machine that finishes sentences</h2>
+      <p>Start with a simple program. Read the text so far. Compute a score for every possible next token. Choose the winner, append it to the text, and start again.</p>
+      <p>For the model I used, Qwen2.5-0.5B-Instruct, the word “Paris” is token 12095. Getting that one integer takes almost half a billion learned parameters.</p>
+    </div>
+    <figure class="plate" id="one-pass">
+      <div class="pass">
+        <div class="pass-input">
+          <p class="eyeline">Text in context</p>
+          <strong>The capital of France is<span id="context"></span></strong>
+        </div>
+        <div class="prediction">
+          <div>
+            <p class="eyeline">Token IDs → Embedding</p>
+            <div id="input-ids">785 · 6722 · 315 · 9625 · 374</div>
+            <small id="row-count">5 new rows × 896 numbers</small>
+          </div>
+          <div>
+            <p class="eyeline">24 decoder layers</p>
+            <div class="layers" aria-hidden="true"></div>
+            <div class="layer-detail">
+              <span>Attention<small>Reads keys and values</small></span>
+              <span aria-hidden="true">→</span>
+              <span>Feed-forward<small>Transforms each row</small></span>
+            </div>
+          </div>
+          <div class="head">
+            <p class="eyeline">Output head</p>
+            <span>Last row → 151,936 scores</span>
+          </div>
+          <div>
+            <p class="eyeline">Highest score</p>
+            <strong id="choice">Paris</strong> <small id="choice-id">Token 12095</small>
+          </div>
+          <svg viewBox="0 0 40 300" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M1 299 H16 Q38 299 38 277 V23 Q38 1 16 1 H2 M9 -5 L2 1 9 7"/>
+          </svg>
+        </div>
+      </div>
+      <div class="controls live"><button id="reset-pass" type="button">Start over</button><button id="advance" type="button">Feed Paris back in →</button></div>
+      <figcaption><b>Fig. 2</b> The tokenizer turns the prompt into five IDs. After the first prediction, only the winning ID goes back through the embedding. Each layer can still read earlier keys and values. <a href="__REPO__/blob/main/docs/walkthrough.md">Follow one token through the code ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>Each of 24 layers transforms a row of 896 numbers for each token. In the attention part of a layer, a token can consult itself and everything to its left. It cannot consult anything to its right.</p>
+      <p>So when we append “Paris,” can anything about those first five rows change?</p>
+    </div>
+  </section>
+
+  <section id="remember">
+    <div class="prose">
+      <h2>What the machine remembers</h2>
+      <p>In the mathematical model, the answer is no. At each layer, every input an earlier token can use is still the same. We could run those rows again. Or we could keep just the parts that future tokens will need.</p>
+    </div>
+    <figure class="plate">
+      <div class="controls live"><label for="calls">Predictions</label><input id="calls" type="range" min="1" max="8" value="5"><output for="calls" id="call-count">5</output></div>
+      <div class="work-grid">
+        <div><h3>Read it all again</h3><div class="tiles" id="repeat-grid"></div><strong id="repeat-rows">35 rows</strong></div>
+        <div><h3>Keep the prefix</h3><div class="tiles" id="cache-grid"></div><strong id="cache-rows">9 rows</strong></div>
+      </div>
+      <figcaption><b>Fig. 3</b> Each line predicts one token. Solid squares are newly processed rows. Outlines are remembered positions that attention can still read. Five predictions require only four new inputs after the prompt.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Each layer saves a key and a value for every processed position. The key helps future tokens decide where to look. The value carries information they can use. Together these arrays form the <em>KV cache</em>.</p>
+      <p>In this model a single position costs 12 KiB. By 4,096 tokens that’s 48 MiB for one conversation. Now imagine eight people opening with the same long document.</p>
+      <a class="detour" href="#memory"><span>Experiment · Memory</span>How many times should we read the same document? →</a>
+      <p>There’s a catch. Keeping a number is easy. Would we get the same number if we computed it again?</p>
+    </div>
+  </section>
+
+  <section id="lead">
+    <div class="prose">
+      <h2>How much can a score move?</h2>
+      <p>Look at the word “is” in our prompt. In one recording it passed through the network alongside four other tokens. In the other it took the <a href="#dispatch">single-row path</a>. Even with the same configuration number, the engine chose different code for part of each layer.</p>
+      <p>Both paths have to add long lists of products. On a computer there’s only so much room to store each partial sum. Change which products get added first and rounding can change the result.</p>
+      <p>But a changed score might still win. Imagine the leader is ahead by 0.75. If every score moves by at most 0.25, the leader can lose a quarter point and the runner-up can gain a quarter. A quarter of a point still separates them.</p>
+    </div>
+    <figure class="plate" id="margin">
+      <div class="switch live" role="group" aria-label="Inspect one prediction" id="lead-options">
+        <button value="0" aria-pressed="true">1 · Paris</button><button value="4" aria-pressed="false">5 · the</button><button value="11" aria-pressed="false">12 · third</button>
+      </div>
+      <div class="intervals">
+        <div>Leader<div class="axis"><i id="leader"></i></div></div>
+        <div>Runner-up<div class="axis"><i></i></div></div>
+        <footer class="axis-scale" aria-hidden="true"><span style="--x:0%">−.25</span><span style="--x:20%">0</span><span style="--x:40%">.25</span><span style="--x:60%">.50</span><span style="--x:80%">.75</span><span style="--x:100%">1</span></footer>
+      </div>
+      <p class="result" id="lead-result" aria-live="polite">A lead of 0.75 leaves a gap of at least 0.25. Both chose “Paris.”</p>
+      <figcaption><b>Fig. 4</b> Three decisions from the five-together run compared with Hugging Face on the same history. The largest score difference was 0.25 each time. Bars show possible movement around the reference scores, relative to the runner-up. <a href="#bounds">Check all 192 decisions ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>Call the lead <i>m</i> and the largest score difference <i>ε</i>. If <i>m</i> is greater than <i>2ε</i>, no rival can catch the leader.</p>
+      <p>At token twelve the reference scores for “second” and “third” tied. The reference chose “second,” the lower ID. The five-together run chose “third.” We know where the words first differed. We haven’t isolated the first arithmetic operation responsible.</p>
+      <p>There’s one part of the computation we can rearrange much more freely. Once the scores are fixed, we can choose the best in each group, compare those winners and get the same answer, provided we cover every score and use the same tie rule.</p>
+      <a class="detour" href="#arithmetic"><span>Experiment · Arithmetic</span>Which changes can a proof rule out? →</a>
+    </div>
+  </section>
+
+  <section id="faster">
+    <div class="prose">
+      <h2>Where the time goes</h2>
+      <p>One way to speed up a reply is to leave the arithmetic alone and change how the computer gets its work. The CPU submits commands to the GPU. Each command has a cost, even when the operation itself is short.</p>
+      <p>At the end of a layer, for example, the engine copied 896 numbers into the next layer’s input. The next layer could just read them where they were. Exchanging ownership of two buffers removed a copy at each of 23 handoffs.</p>
+    </div>
+    <figure class="plate">
+      <div class="command-comparison" id="command-example"></div>
+      <div class="command-key key"><span><i class="norm"></i>Separate normalization</span><span><i class="copy"></i>Copy</span><span><i class="pick"></i>Winner selection</span><span><i></i>Other compute</span></div>
+      <figcaption><b>Fig. 5</b> One square per compute command, 314 before and 245 after. Combining operations and exchanging buffers removed 71 launches. Finding the winner on the GPU added two. In separate complete-token measurements with 1,024 cached tokens, latency fell from 11.01 to 8.37 ms. <a href="#costs">See the clocks ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>The optimized route preserved the tested scores and cache contents byte for byte. In another experiment, making the matrix projections themselves about 22% faster under the profiler barely changed the time to the next token at this context length.</p>
+      <a class="detour" href="#execution"><span>Experiment · Execution</span>When does a faster kernel make a faster reply? →</a>
+    </div>
+  </section>
+
+  <section id="waiting">
+    <div class="prose">
+      <h2>A second conversation arrives</h2>
+      <p>You’re reading a reply. Somebody else has 64 new prompt tokens waiting. If the GPU processes all 64 alongside your next token, you have to wait for that whole step to finish.</p>
+      <p>Here, finally, is a reason to do what we did to the word “is.” Split the other person’s prompt.</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="wait-options" role="group" aria-label="Process the 64 new tokens">
+        <button value="0" aria-pressed="true">All 64</button><button value="32" aria-pressed="false">32 + 32</button><button value="16" aria-pressed="false">4 × 16</button>
+      </div>
+      <div id="wait-tracks" class="tracks"></div>
+      <p class="result" id="wait-result" aria-live="polite">Your second token and their first became available together at 107.7 ms.</p>
+      <figcaption><b>Fig. 6</b> The first two streams in a recorded eight-request batch. All arrived together and shared 1,024 cached tokens. Each tick marks a token becoming available at the engine. <a href="#gaps">Read the timing method ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>With four smaller chunks your second token arrived at 74.0 ms. Their first arrived at 136.3 ms. Every reply in this comparison contained exactly the same tokens under all three schedules. The experience of waiting for them changed.</p>
+      <a class="detour" href="#scheduling"><span>Experiment · Scheduling</span>Can shorter interruptions make the 95th percentile worse? →</a>
+    </div>
+  </section>
+
+  <section id="paris">
+    <div class="prose">
+      <h2>Back to Paris</h2>
+      <p>How big a change can an engine hide? I kept the Mojo scheduler and ran a compiled model through MAX. In one test I replaced an operation in all 24 layers. Every one of the 151,936 scores in each tested row matched bit for bit.</p>
+      <p>In a separate MAX test, simply batching two conversations together changed 141,216 scores in one row compared with running it alone. The winning token stayed the same. <a href="#max">Compare the two tests ↗</a></p>
+      <p>Now go back to the five words we started with. Keep the four-then-one split. In a later native experiment I changed how 32 GPU threads shared the work of computing a sum.</p>
+      <p>Imagine the first 128 products laid out in order. Each thread, or lane, takes four. Give it four neighbors and it can read four values in a single instruction. It will also add different numbers together first. What happens to Paris?</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="order-options" role="group" aria-label="Projection order">
+        <button value="0" aria-pressed="true">32 places apart</button><button value="1" aria-pressed="false">Adjacent</button>
+      </div>
+      <div class="product-map" id="products" aria-hidden="true"></div>
+      <div class="controls live"><label for="lane">Trace lane</label><input id="lane" type="range" min="0" max="31" value="0"><output for="lane" id="lane-number">0</output></div>
+      <div class="indices" id="lane-indices">Product indices 0, 32, 64, 96</div>
+      <p class="continuation" id="ending" aria-live="polite">Paris. It is the largest city in <mark>Europe</mark> and the second largest city in the world.</p>
+      <figcaption><b>Fig. 7</b> Each square represents a product. The slider highlights one lane’s work. The two orders replay different recordings. The first eight tokens agree. At the ninth, “Europe” becomes “the.” With adjacent products the sentence continues “the world by population.” <a href="#reordered">Inspect the decision records ↗</a></figcaption>
+    </figure>
+    <div class="prose ending">
+      <p>Every remaining position in these two 32-token continuations differs. Yet each implementation agreed with the reference on <em>242 out of 244</em> decisions in the study.</p>
+      <div class="comparison-strip">
+        <div>Change the prompt split <span>1 of 32 differs</span></div>
+        <div id="split-strip" aria-hidden="true"></div>
+        <div>Change the sum <span>24 of 32 differ</span></div>
+        <div id="sum-strip" aria-hidden="true"></div>
+      </div>
+      <p>How? Once the sentences part ways, the reference follows each implementation’s own history. It can agree with both about what to write next. They’re answering different questions.</p>
+      <p>Then I tried the original experiment again on a newer build. Five together, four then one. <a href="#rerun">This time the first difference came at token nine.</a></p>
+      <p>A mathematical description leaves an extraordinary amount of freedom to the person building the machine.</p>
+      <p>Before using that freedom, ask what has to agree. The stored numbers? The next word? The rest of the sentence? The time somebody waits for it?</p>
+      <p class="coda">Each answer permits a different design.</p>
+      <aside>I came to systems programming from mathematics. I built llm-mojo on an Apple Silicon Mac to follow a computation from text down to the work of individual GPU threads. <a href="__REPO__#run-the-chat">Try the same five words on the current engine ↗</a>.</aside>
+    </div>
+  </section>
+</article>

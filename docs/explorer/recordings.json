@@ -1,13 +1,5 @@
 {
   "schemaVersion": 1,
-  "vendor": {
-    "sourcePath": "docs/explorer/vendor/pretext.js",
-    "sourceSha256": "c85e755d86d33718e66978d18a2733eb5d11cf44747f58846bd390ed0d6f24e7",
-    "licensePath": "docs/explorer/vendor/PRETEXT-LICENSE.txt",
-    "licenseSha256": "6bbed33f971993e100dea60936f506116047269de04fbbfd700d4a687bb9d1a8",
-    "package": "@chenglou/pretext",
-    "purpose": "Pinned local text layout module, inlined into generated standalone HTML"
-  },
   "repository": "https://github.com/attilio-castano/llm-mojo",
   "sourceRevision": "1bdf3277378a30f48fbfc5086876bf9b5b6d884b",
   "assets": {
@@ -56,6 +48,92 @@
       "path": "studies/model_generation/engine-core-offline.json",
       "sha256": "1f269cdf38a115d6ff763959fe55bc0ebbbf7c5dc5783d7d1090b68147478ab3",
       "selection": "historical hash manifest"
+    },
+    "generation": {
+      "path": "studies/model_generation/runtime-generations.json.gz",
+      "sha256": "512e897b941ae0aa98829ec5414674dc9c8c08619d5e8fdf1a1865942486320d",
+      "selection": "Six 32-token records, including whole and split Paris prefill",
+      "figure": true,
+      "uncompressedSha256": "572d1d7abb340e902476d9a52a51d55de384f1435b33ecb929b0fc682308f346"
+    },
+    "promptReplay": {
+      "path": "studies/model_generation/runtime-prompt-replay.json",
+      "sha256": "5ec42ad65c19b4a753695134e75bf73db013376751ccaac2679d0b9edd5cac4b",
+      "selection": "Two later native README generations. Output IDs and dispatch only.",
+      "figure": true
+    },
+    "history": {
+      "path": "studies/model_generation/runtime-history-diagnostics.json.gz",
+      "sha256": "1cdfbd8d5461d5e6c743ea752d8e2cfd419fc5ef7c99f3cbbf904314fdf74817",
+      "selection": "Scheduled logits on the native histories at generation endpoints",
+      "figure": true,
+      "uncompressedSha256": "9efd0667ba9f71c472b527306d7e0fde8db8e275a286303193c7ff53aabb5380"
+    },
+    "reordered": {
+      "path": "studies/model_generation/batch-reordered.json.gz",
+      "sha256": "51730eef019170e57ed1d4c87a69849f16e12a11a7d2c0701d4de84fa5c4dabd",
+      "selection": "Arrangements 5 and 8, history-1 and fixed-input comparisons",
+      "figure": true,
+      "uncompressedSha256": "99d736f318a06e3f0bf2d99ccd0ab6072ab5cfe4a23a2f4f4f3797b6c0e328d7",
+      "hashManifest": "studies/model_generation/batch-reordered.json"
+    },
+    "geometry": {
+      "path": "studies/model_generation/aten-dispatch.csv",
+      "sha256": "d6d7ef3719601494576f83ecc4fc3d543344f190f4d4d3b4e13abe1fe1a3a520",
+      "selection": "Length 15, 2/6/7 keys, all replicated query rows",
+      "figure": true
+    },
+    "rounding": {
+      "path": "studies/model_generation/consistency-rounding.csv",
+      "sha256": "dc9051b4d954f36507aed0bba47ac06038c434703a3fb151724eebc9727e7cc3",
+      "selection": "All ten exact dot products of identical stored operands",
+      "figure": true
+    },
+    "prefix": {
+      "path": "studies/model_generation/engine-prefix-evidence/measurements/engine-prefix.json.gz",
+      "sha256": "1cb0dc9a848adefccb25d46d0816fa9db771f751221b2925a0f03c0b462032f4",
+      "selection": "1,024-token prefix, 384 blocks, continuation and episode ratios",
+      "figure": true,
+      "uncompressedSha256": "145ffd2c03d5a7919e4ed77c6cb5ef3bb0ae0c50ff2ae90fbc028784031f5f0e",
+      "hashManifest": "studies/model_generation/engine-prefix-evidence/measurements/engine-prefix.json"
+    },
+    "caps": {
+      "path": "studies/model_generation/engine-prefix-evidence/active-prefill/measurements/engine-prefix-active.json.gz",
+      "sha256": "a2829701c982681d1b12118b704685abd0faba3e680dfef5b4ba62e2006b3c12",
+      "selection": "40 blocks, 4 or 8 matching requests, block 0 and four-block statistics",
+      "figure": true,
+      "uncompressedSha256": "adfbaab3b8c027773b53ccc3c4bec0562bd1b1b3987149ba812e7c4f7eaea6e3",
+      "hashManifest": "studies/model_generation/engine-prefix-evidence/active-prefill/measurements/engine-prefix-active.json"
+    },
+    "policies": {
+      "figure": true,
+      "selection": "Single hot decoder layer, full prefill and one-row decode, paired final policies",
+      "path": "studies/decoder_layer/policies_cost.csv",
+      "sha256": "17faa01deee365bd70e6a84c9a9d14fdb4171a7fa9b177ca2be967649b2d9166"
+    },
+    "advancing": {
+      "figure": true,
+      "selection": "Unobserved advancing tokens, comparison 1 at all three prefix lengths",
+      "path": "studies/model_generation/projection-scheduling.json.gz",
+      "sha256": "35d6a925524a9f80875a607dcc97930c55c230d775f2a8007590efb7dac7b811",
+      "uncompressedSha256": "579a1e559f8c206f76dc44395268d3840e9bd0072efed03214dfff912fae9eb2",
+      "hashManifest": "studies/model_generation/projection-scheduling.json"
+    },
+    "paged": {
+      "figure": true,
+      "selection": "64 sequences, slot-major 32/64/128, 3 contexts, first screen",
+      "path": "studies/model_generation/paged-kv.json.gz",
+      "sha256": "9d6349b6b423dbe488d4f08692464d126e0a86b9f32ac8ade777113d58466d03",
+      "uncompressedSha256": "03367c402d6f2628e65b39c926f934e5a07aca6e726b6c125860b28124635698",
+      "hashManifest": "studies/model_generation/paged-kv.json"
+    },
+    "loop": {
+      "figure": true,
+      "selection": "64 sequences, same layouts in the rerun and 32-slot confirmation",
+      "path": "studies/model_generation/paged-kv-loop.json.gz",
+      "sha256": "640bfc34029f6c5f6b2cd414db976df378b2c19d6c33deeb756dcbc422b7cca8",
+      "uncompressedSha256": "034262512f2fb198a4b318cb5b470c2c40b1d64436224367c0c6cb81047b0669",
+      "hashManifest": "studies/model_generation/paged-kv-loop.json"
     }
   },
   "sources": {
@@ -300,7 +378,7 @@
     "sourceBytes": 7031645,
     "source": "pinned tokenizer.json from local verified model store; no download",
     "derivation": "Byte-level BPE vocabulary inverse plus literal added-token bytes; only selected recorded IDs retained",
-    "subsetSha256": "e80e344ce116eca33135e2ed4fbf1bbd9ef08d00d051cafc97be48bcba5ea246",
+    "subsetSha256": "0912b457ff0c4315e06ef830b1c396b23ca68dff0c238d9452b0c56230f3f0ef",
     "pieces": {
       "8": "29",
       "11": "2c",
@@ -405,7 +483,45 @@
       "77091": "617373697374616e74",
       "95518": "2a2a3a",
       "151644": "3c7c696d5f73746172747c3e",
-      "151645": "3c7c696d5f656e647c3e"
+      "151645": "3c7c696d5f656e647c3e",
+      "389": "206f6e",
+      "785": "546865",
+      "1083": "20616c736f",
+      "1084": "204974",
+      "1879": "20776f726c64",
+      "2086": "207365636f6e64",
+      "3283": "2063697479",
+      "4505": "204575726f7065",
+      "4843": "207468697264",
+      "6722": "206361706974616c",
+      "7042": "20706f70756c6174696f6e",
+      "7407": "206c6f6361746564",
+      "7772": "206c617267657374",
+      "9625": "204672616e6365",
+      "9806": "20736f757468",
+      "12095": "205061726973",
+      "13959": "2062616e6b73",
+      "362": "2041",
+      "383": "6865",
+      "576": "20546865",
+      "1378": "2074776f",
+      "2630": "2d77",
+      "3271": "206d6f7665",
+      "3705": "2068616e646c65",
+      "4034": "206672616d65",
+      "4637": "20666f7277617264",
+      "5711": "2075736573",
+      "7310": "2076656869636c65",
+      "7329": "2073757266616365",
+      "10063": "20666c6174",
+      "12392": "206174746163686564",
+      "22696": "20776865656c73",
+      "24950": "62617273",
+      "34986": "2062696379636c65",
+      "37126": "207269646572",
+      "40089": "656c6564",
+      "86406": "20706564616c73",
+      "145314": "e29895"
     }
   },
   "sourceArchive": {

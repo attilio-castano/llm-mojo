@@ -1,0 +1,94 @@
+{
+  "purpose": "Check the two README prompt schedules on a later native build. Output comparison only. No timing or quality claim.",
+  "build": {
+    "source": {
+      "repository": {
+        "commit": "ccf14b580796f19b64bdb8b3be8119b7fcc95be1",
+        "dirty": false
+      },
+      "runtime_anchor": "b4e31ea608795f93460d06f1aa6f811d64c78619",
+      "src_tree": "eb272ec450f150366ad69e12b899e2a449c7cbd5",
+      "entrypoint": "src/llm_mojo/cli/generate_cli.mojo",
+      "lock_sha256": "b9038a6b598fbead1de9437c260b54133b8560759054a4c45691d7ffcf8e99ed",
+      "dependency_count": 58,
+      "dependencies_sha256": "9b11b250677400d63c706664538c2126c98715e7a60778394c16f7e48fc9718d"
+    },
+    "binary_sha256": "fca31173d6cdaa3c2919fc7598a2922a628183f14f8527df1d054d8742165394",
+    "environment": {
+      "hardware": {
+        "chip": "Apple M4 Pro",
+        "gpu_api": "metal"
+      },
+      "software": {
+        "macos": "26.7.3",
+        "macos_build": "25G342",
+        "xcode": "27.0",
+        "metal_component": "27A266a",
+        "mojo": "1.1.0",
+        "max": "26.6.0"
+      }
+    }
+  },
+  "model": {
+    "id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "weights_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+    "tokenizer_sha256": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+    "prepared_manifest_sha256": "b950f5f16efab9cf7813fa2b8e0455032ad210ebdb19cbe851ab3156e8176192",
+    "tokenizer_tables_sha256": "28bce5aedb018845f4886852133a8ccbe7b1505324e6422d2cd019749fc1f900",
+    "layout": "row-major",
+    "storage": "BF16",
+    "accumulation": "FP32"
+  },
+  "invocation": "uv run --locked llm-mojo generate --prompt \"The capital of France is\" --max-new-tokens 32 --chunk-rows N",
+  "method": "For N = 0 and 4, compare plain stdout with stdout from the same command plus --report PATH. Retain the token IDs, actual device and route from each TSV. Omit timing fields.",
+  "mode": "fast",
+  "prompt": "The capital of France is",
+  "prompt_ids": [
+    785,
+    6722,
+    315,
+    9625,
+    374
+  ],
+  "records": [
+    {
+      "chunk_rows": 0,
+      "device": "Apple M4 Pro/metal",
+      "prefill": [
+        {
+          "offset": 0,
+          "configuration": 0
+        }
+      ],
+      "decode_configuration": 26,
+      "decode_calls": 31,
+      "tokens": [12095, 13, 1084, 374, 279, 7772, 3283, 304, 4505, 323, 279, 4843, 7772, 3283, 304, 279, 1879, 13, 1084, 374, 7407, 304, 279, 9806, 315, 9625, 11, 389, 279, 13959, 315, 279],
+      "text": " Paris. It is the largest city in Europe and the third largest city in the world. It is located in the south of France, on the banks of the",
+      "finish": "limit",
+      "cached_positions": 36,
+      "unobserved_output_exact": true
+    },
+    {
+      "chunk_rows": 4,
+      "device": "Apple M4 Pro/metal",
+      "prefill": [
+        {
+          "offset": 0,
+          "configuration": 0
+        },
+        {
+          "offset": 4,
+          "configuration": 26
+        }
+      ],
+      "decode_configuration": 26,
+      "decode_calls": 31,
+      "tokens": [12095, 13, 1084, 374, 279, 7772, 3283, 304, 279, 1879, 553, 7042, 13, 1084, 374, 1083, 279, 6722, 315, 9625, 13, 1084, 374, 7407, 304, 279, 9806, 315, 9625, 13, 1084, 374],
+      "text": " Paris. It is the largest city in the world by population. It is also the capital of France. It is located in the south of France. It is",
+      "finish": "limit",
+      "cached_positions": 36,
+      "unobserved_output_exact": true
+    }
+  ]
+}

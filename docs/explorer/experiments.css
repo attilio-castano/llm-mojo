@@ -1,0 +1,126 @@
+#book .directory h2 a {color:inherit;text-decoration:none}
+#book .directory h2 a:hover {color:var(--rust)}
+#book .experiment .title-block {padding-bottom:52px}
+#book .experiment .title-block h1 {font-size:clamp(46px,7.2vw,90px);margin-bottom:26px;max-width:900px}
+#book .folio a {text-decoration:none}
+#book .experiment .prose p+h2 {margin-top:1.4em}
+#book .directory .contents, #book .dossier .contents {margin-top:0}
+#book .directory section:first-child {border-top:0}
+#book .turn-page {display:flex;justify-content:space-between;gap:24px;border-top:1px solid var(--faint);margin-top:48px;padding-top:22px;font:15px/1.4 var(--sans)}
+#book .turn-page a:last-child {text-align:right}
+#book .experiment .plate h3 {font-weight:500;text-align:center;margin:30px auto 20px}
+#book .experiment .plate h3:first-child {margin-top:0}
+#book .bar-line {display:grid;grid-template-columns:106px 1fr 110px;align-items:center;gap:14px;font-size:14px;margin:12px auto}
+#book .bar-line b {font:15px var(--mono);text-align:right}
+#book .bar-line div {background:#f2f0e8}
+#book .bar-line i {height:20px;display:block;background:var(--green);transition:width .25s}
+#book .bar-line:first-child i {background:#82958e}
+#book .ratios {display:flex;justify-content:space-evenly;gap:6px;text-align:center;margin:26px auto;font-size:12px;color:var(--muted)}
+#book .ratios b {display:block;font:15px var(--mono);margin-top:4px;color:var(--ink)}
+#book #launch-count {font:16px var(--mono)}
+#book #probe-matrix {max-width:465px;margin:24px auto 0;display:grid;gap:3px;font:12px var(--mono)}
+#book #probe-matrix>div {display:grid;grid-template-columns:44px repeat(8,1fr);gap:4px;padding:4px 8px;align-items:center}
+#book #probe-matrix .current {box-shadow:0 0 0 1px var(--green);background:var(--soft)}
+#book #probe-matrix i {height:24px;font-style:normal;display:grid;place-items:center;color:var(--green)}
+#book #probe-matrix i.changed, #book #duplicates .key .changed {background:var(--rust);color:white}
+#book #sum-index button {min-width:44px}
+#book .digits {display:grid;gap:8px;max-width:480px;margin:22px auto;font:15px var(--mono)}
+#book .digits div {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;padding:6px 0;border-bottom:1px solid var(--faint)}
+#book .digits dt {font:14px var(--sans);color:var(--muted)}
+#book .digits dd {margin:0}
+#book #score-candidates {display:grid;grid-template-columns:repeat(8,1fr);align-items:end;text-align:center;max-width:580px;margin:0 auto;font:13px var(--mono);gap:4px}
+#book #comparison-steps {display:grid;grid-template-columns:repeat(4,1fr);gap:2px;max-width:560px;margin:14px auto;font:13px var(--mono);text-align:center}
+#book #comparison-steps span {background:var(--paper);padding:8px 2px}
+#book #comparison-steps b {color:var(--green)}
+#book #score-candidates b {font-weight:400}
+#book #score-candidates i {display:block;background:#b9c9c1;margin:6px auto;width:65%}
+#book #score-candidates .wins {color:var(--green)}
+#book #score-candidates .wins i {background:var(--green)}
+#book #score-candidates .omitted {color:var(--rust);text-decoration:line-through}
+#book #score-candidates .omitted i {background:repeating-linear-gradient(-45deg,var(--rust) 0 1px,transparent 1px 5px)}
+@media(max-width:700px) {
+  #book .experiment .title-block {padding-bottom:32px}
+  #book .experiment .title-block h1 {font-size:clamp(39px,9vw,60px);margin-bottom:18px}
+  #book .turn-page {font-size:14px}
+  #book .bar-line {grid-template-columns:84px 1fr 85px;gap:5px;font-size:12px}
+  #book .bar-line b {font-size:13px}
+  #book .ratios b {font-size:13px}
+  #book #probe-matrix>div {grid-template-columns:28px repeat(8,1fr);gap:2px;padding:3px}
+  #book #score-candidates {font-size:10px;gap:2px}
+  #book #comparison-steps {grid-template-columns:repeat(2,1fr)}
+  #book #sum-index {display:grid;grid-template-columns:repeat(5,1fr)}
+  #book #sum-index.live {display:none}
+  #book.ready #sum-index.live {display:grid}
+  #book .digits {font-size:13px}
+  #book .digits dt {font-size:12px}
+  #book #launch-count {font-size:14px}
+}
+
+/* Allocation and lookup */
+#book #capacity .controls {border:0;padding-top:0;margin-top:0}
+#book #position-count {min-width:4em}
+#book #storage {display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:18px auto;max-width:540px}
+#book #storage i {display:block;height:13px;background:linear-gradient(to right,var(--green) var(--full),#e8e9df var(--full))}
+#book .address-map {text-align:center;max-width:520px;margin:auto}
+#book .address-map .eyeline {margin:12px auto}
+#book .address-map div:not(.eyeline) {display:grid;grid-template-columns:repeat(4,1fr)}
+#book .address-map span {border:1px solid #b4bdb4;background:var(--paper);margin-inline:4%;padding:7px 2px;font:17px var(--mono);border-radius:4px}
+#book .address-map small {display:block;font:12px var(--mono);color:inherit;margin-top:3px}
+#book .address-map span.located {background:var(--green);color:white;border-color:var(--green)}
+#book .address-map svg {display:block;width:100%;height:85px}
+#book .address-map path {stroke:#a5b8b2;stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}
+#book .address-map path.located {stroke:var(--green);stroke-width:3}
+#book #shared-readers {display:grid;gap:7px;max-width:580px;margin:24px auto}
+#book #shared-readers div {display:grid;align-items:center;grid-template-columns:20px 1024fr 79fr;gap:2px;font:13px var(--mono)}
+#book #shared-readers i {display:block;height:16px}
+#book .shared-sample {background:repeating-linear-gradient(-45deg,#9dc5b5 0 4px,var(--soft) 4px 7px)}
+#book #pool {display:grid;gap:4px;grid-template-columns:repeat(10,1fr);max-width:450px;margin:24px auto}
+#book #pool i {height:27px;display:grid;place-items:center;color:white;font:13px var(--mono)}
+#book #pool .changed {color:var(--ink);font-weight:700}
+
+/* Arrival times and ordered gaps */
+#book #streams>div {grid-template-columns:22px 1fr}
+#book #streams.compressed i {width:2px}
+#book.ready .batch-body {display:block}
+#book .batch-budget {display:flex;height:17px;background:var(--faint)}
+#book #batch-decode, #book #batch-lanes .now {background:var(--green)}
+#book #batch-lanes {margin:22px auto}
+#book #batch-lanes>div {display:grid;grid-template-columns:1em 1fr 4.5em;align-items:center;gap:10px;margin:6px 0;font:13px var(--mono)}
+#book #batch-lanes>div>div {display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
+#book #batch-lanes i {height:clamp(10px,1.6vw,17px);background:#eeeee6;border-radius:1px}
+#book #batch-lanes .past {background:#90c4b3}
+#book #batch-lanes span:last-child {text-align:right}
+#book #batch-record {font:13px/1.7 var(--mono);margin:14px auto;text-align:center}
+#book #batch-replay .controls input {flex:1 1 60px}
+#book #batch-replay .batch-body button {font-size:13px;padding-inline:9px}
+@media(max-width:540px) {
+  #book #batch-lanes>div {font-size:11px;gap:6px}
+  #book #batch-lanes>div>div {gap:1px}
+  #book #batch-replay .key {gap:8px}
+}
+#book details.timestamps {margin:18px 0}
+#book details.timestamps summary {font-size:14px;cursor:pointer;text-align:center;color:var(--green)}
+#book #emissions {font:13px/1.5 var(--mono);margin-top:15px}
+#book #emissions b {color:var(--rust)}
+#book .mixed {background:repeating-linear-gradient(135deg,var(--rust) 0 5px,#de855e 5px 7px)}
+#book .gap-plot {max-width:630px;margin:24px auto}
+#book .gap-plot>div:first-child {display:flex;font:13px var(--mono);justify-content:space-between;margin-bottom:9px}
+#book .gap-plot>div:last-child {
+  display:grid;grid-template-columns:repeat(30,1fr);height:80px;gap:3px;align-items:end;
+  position:relative;border-bottom:1px solid var(--faint);
+  background:linear-gradient(var(--faint) 1px,transparent 1px) 0 0/100% 50%
+}
+#book .gap-plot>div:last-child:before {content:"";left:78.5%;height:calc(100% + 6px);top:-3px;width:2px;position:absolute;background:var(--ink);box-shadow:0 0 0 1px var(--panel);pointer-events:none}
+#book #percentile-table table {width:min(100%,630px);margin:30px auto 20px;font:14px var(--mono);text-align:right;border-collapse:collapse}
+#book #percentile-table caption {font:500 15px var(--sans);margin-bottom:14px}
+#book #percentile-table th {font:500 14px var(--sans);color:var(--muted);text-align:right}
+#book #percentile-table th:first-child {text-align:left}
+#book #percentile-table :is(th,td) {border-bottom:1px solid var(--faint);padding:11px 4px}
+#book:not(.ready) :is(.address-map,.timestamps,.command-key,#capacity .key,#reservations .key,#percentiles .key,#duplicates .key) {display:none}
+@media(max-width:700px) {
+  #book .address-map small {font-size:10px}
+  #book #streams.compressed i {width:1px}
+  #book #percentile-table :is(table,th,td) {font-size:12px}
+  #book #percentile-table :is(th,td) {padding:10px 2px}
+  #book .gap-plot>div:last-child {gap:2px}
+}

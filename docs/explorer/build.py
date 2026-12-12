@@ -9,17 +9,39 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
+import csv
 import gzip
 import hashlib
+from html import escape
+from importlib import util
 import json
 from pathlib import Path
 import re
 import statistics
 import sys
 
+# The builder also runs by absolute filename in a checkout without a package
+# installation. Resolve its sibling without depending on cwd or sys.path.
+_spec = util.spec_from_file_location('explorer_figures', Path(__file__).with_name('figures.py'))
+figures = util.module_from_spec(_spec)
+_spec.loader.exec_module(figures)
+
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = Path('docs/explorer')
 MARKER = '__EXPLORER_DATA__'
+GPU_RUNS = {
+    'generation': 'Five-token prompt',
+    'promptReplay': 'Prompt rerun',
+    'reordered': 'Order of addition',
+    'residualNorm': 'Fewer commands',
+    'projectionArrangements': 'Projection widths',
+    'advancing': 'Advancing positions',
+    'paged': 'Block lookups',
+    'loop': 'Offsets loaded first',
+    'prefix': 'Prefix reuse',
+    'caps': 'Prompt caps',
+    'engineOffline': '46-step batch',
+}
 
 
 def digest(data):
@@ -50,6 +72,8 @@ def load_asset(root, manifest, name):
                     and receipt['uncompressed_sha256'] == spec['uncompressedSha256'],
                     f"historical archive manifest mismatch: {spec['hashManifest']}")
         raw = expanded
+    if path.suffix == ".csv":
+        return list(csv.DictReader(raw.decode().splitlines()))
     return json.loads(raw)
 
 
@@ -121,12 +145,24 @@ def source_records(root, manifest, recorded=None):
     return result
 
 
+def run_identity(record):
+    """Read the environment of each run separately, including older archive layouts."""
+    build = record.get('timing', record)['build']
+    repo = build['source']['repository']
+    env = build.get('environment') or record['environment']
+    hw, sw = env['hardware'], env['software']
+    require(not repo['dirty'] and re.fullmatch(r'[0-9a-f]{40}', repo['commit']),
+            'a clean recorded revision is required for the GPU study')
+    require((hw['chip'], hw['gpu_api']) == ('Apple M4 Pro', 'metal'),
+            'the device does not match the M4 Pro / Metal figures')
+    return dict(revision=repo['commit'], device=hw['chip'] + ' / ' + hw['gpu_api'],
+                mojo=sw['mojo'], max=sw['max'])
+
+
 def provenance(record, paths=()):
     build = record.get('timing', record).get('build', {})
-    env = build.get('environment', {})
-    software = env.get('software', {})
-    hardware = env.get('hardware', {})
-    revision = build.get('source', {}).get('repository', {}).get('commit')
+    identity = run_identity(record)
+    revision = identity['revision']
     tracked = build.get('source', {}).get('sources', {})
     if paths:
         source_paths = list(paths)
@@ -145,8 +181,8 @@ def provenance(record, paths=()):
             'src/llm_mojo/swiglu.mojo', 'src/llm_mojo/linear.mojo',
         ) if p in tracked]
     require(source_paths and all(p in tracked for p in source_paths), 'measured source link absent from build receipt')
-    return dict(revision=revision, toolchain={'mojo': software.get('mojo'), 'max': software.get('max')},
-                device=hardware.get('chip', 'Apple M4 Pro') + ' / ' + hardware.get('gpu_api', 'metal'),
+    return dict(revision=revision, toolchain={'mojo': identity['mojo'], 'max': identity['max']},
+                device=identity['device'],
                 dtype='BF16 weights, stored boundaries and KV; FP32 reductions',
                 timingBoundary='Token upload through greedy completion; preparation and allocation excluded',
                 sourcePaths=source_paths,
@@ -219,24 +255,7 @@ def paired_contexts(record):
         comparisons = []
         for comparison in sorted({s['comparison'] for s in samples if s['prefix'] == prefix}):
             selected = [s for s in samples if s['prefix'] == prefix and s['comparison'] == comparison]
-            arms = sorted({s['arm'] for s in selected})
-            # Self pairs use two encoded arms 0 and 1, like every other comparison.
-            require(len(arms) == 2, 'paired timing requires two arms')
-            blocks = sorted({s['block'] for s in selected})
-            require(blocks == [0, 1, 2, 3], 'timing block missing')
-            values = []
-            for arm in arms:
-                medians = []
-                for block in blocks:
-                    group = [s for s in selected if s['arm'] == arm and s['block'] == block]
-                    require(len(group) == 10 and sorted(s['sample'] for s in group) == list(range(10)),
-                            'timing sample missing')
-                    medians.append(statistics.median(s['elapsed_ns'] for s in group) / 1e6)
-                values.append(medians)
-            ratios = [b/a for a, b in zip(*values)]
-            comparisons.append(dict(comparison=comparison, arms=arms, ratios=ratios,
-                                    control_block_ms=values[0], candidate_block_ms=values[1],
-                                    median_reduction=1-statistics.median(ratios)))
+            comparisons.append(dict(comparison=comparison, **figures.paired_blocks(selected, 10)))
         calibration = comparisons[0]['ratios']
         floor = max(0.05, max(abs(r-1) for r in calibration))
         for c in comparisons:
@@ -294,7 +313,10 @@ def study_data(accepted, rejected, accepted_summary, rejected_summary, manifest)
         rejected_rows.append(dict(id=i, label=labels[i], reductionsPct=[c['reductionPct'] for c in cells],
                                   qualifies=all(c['qualifies'] for c in cells), cells=cells))
     return dict(accepted=dict(title='Compose fewer launches without changing stored values',
-                             decision='Promoted', rows=accepted_rows, streamingTokensPerSecond=streaming(accepted, 3),
+                             decision='Promoted', rows=accepted_rows,
+                             variants=[[row(c, i, label) for c in a] for i, label in enumerate(
+                                 ['Residual + RMSNorm', 'Swap + GPU argmax', 'All three'], start=1)],
+                             streamingTokensPerSecond=streaming(accepted, 3),
                              commandsBefore=314, commandsAfter=245, numericalComparisons=len(accepted['timing']['numerical']),
                              mechanism='Fuse 48 residual/RMSNorm boundaries; swap 23 inter-layer owners; select the token on GPU.',
                              provenance=provenance(accepted), asset=manifest['assets']['residualNorm']['path']),
@@ -468,8 +490,16 @@ def build_data(root=ROOT):
     receipt = json.loads((root / DIRECTORY / 'contract-receipt.json').read_text())
     recorded = load_recorded_sources(root, manifest, receipt)
     sources = source_records(root, manifest, recorded)
-    # Verify every declared asset, including report summaries and original hash manifests.
-    assets = {name: load_asset(root, manifest, name) for name in manifest['assets']}
+    runs = {}
+
+    def read(name):
+        record = load_asset(root, manifest, name)
+        if name in GPU_RUNS:
+            runs[name] = run_identity(record)
+        return record
+
+    # Derive the large figures one at a time. Retain only the compact run identity.
+    assets = {name: read(name) for name, spec in manifest['assets'].items() if not spec.get('figure')}
     tokenizer = manifest['tokenizer']
     require(digest(json.dumps(tokenizer['pieces'], sort_keys=True, separators=(',', ':')).encode())
             == tokenizer['subsetSha256'], 'tokenizer subset checksum mismatch')
@@ -480,9 +510,40 @@ def build_data(root=ROOT):
                           device='Apple M4 Pro / Metal', recordedToolchain='Mojo 1.0.0 / MAX 26.5.0',
                           generatedFrom='Pinned recorded archives; no live inference in this page',
                           sourceRepository=manifest['repository']), sources=sources,
+                figures=figures.derive(manifest, read, accepted, rejected), runs=runs,
                 chat=chat_data(accepted, manifest), serving=serving_data(assets['engineOffline'], manifest),
                 studies=study_data(accepted, rejected, assets['residualNormSummary'],
                                    assets['projectionArrangementsSummary'], manifest), proof=proof)
+
+
+def run_rows(manifest, runs):
+    """Keep the provenance table readable even without JavaScript."""
+    rows = []
+    for name, label in GPU_RUNS.items():
+        run = runs[name]
+        path = escape(manifest['assets'][name]['path'])
+        revision = run['revision']
+        rows.append(f'<tr><th scope="row"><a href="__REPO__/blob/main/{path}">{label}</a></th>'
+                    f'<td><a href="__REPO__/commit/{revision}">{revision[:7]}</a></td>'
+                    f'<td>{escape(run["mojo"])} / {escape(run["max"])}</td></tr>')
+    return '\n'.join(rows)
+
+
+def page_data(payload):
+    """Select the data for the page. --data-only still returns the full derived records."""
+    batch = payload['serving']
+    steps = [{k: step[k] for k in ('step_id', 'decode_seqs', 'prefill_tokens', 'total_tokens',
+                                    'admitted', 'waiting', 'finished', 'preempted', 'execute_ns', 'blocks_free')}
+             for step in batch['steps']]
+    for step in steps:
+        step['recipients'] = [event['request_id'] for event in batch['events']
+                              if event['kind'] == 'token' and event['step_id'] == step['step_id']]
+    requests = [dict(request_id=r['request_id'], max_new_tokens=r['max_new_tokens']) for r in batch['requests']]
+    studies = payload['studies']
+    return dict(figures=payload['figures'], plans=payload['proof']['plans'],
+                fusion=[variant[1] for variant in studies['accepted']['variants']],
+                projections=studies['rejected']['rows'][0]['cells'],
+                serving=dict(steps=steps, requests=requests, blocks=batch['blocks'], tokenBudget=batch['tokenBudget']))
 
 
 def render(root=ROOT):
@@ -490,19 +551,28 @@ def render(root=ROOT):
     template = (root / DIRECTORY / 'explorer.template.html').read_text()
     require(template.count(MARKER) == 1, 'template must contain exactly one data marker')
     manifest = load_manifest(root)
-    vendor = manifest['vendor']
-    source = (root / vendor['sourcePath']).read_bytes()
-    license_text = (root / vendor['licensePath']).read_bytes()
-    require(digest(source) == vendor['sourceSha256'] and digest(license_text) == vendor['licenseSha256'],
-            'vendored Pretext source or license checksum mismatch')
-    require(template.count('__PRETEXT_SOURCE__') == template.count('__PRETEXT_LICENSE__') == 1,
-            'template must contain exactly one Pretext source and license marker')
-    module = source.decode()
-    require('X1 as prepare' in module and 'Z1 as layout' in module and '</script' not in module.lower(),
-            'vendored Pretext export bindings changed')
-    module += '\n;globalThis.Pretext={prepare:X1,layout:Z1};window.dispatchEvent(new Event("pretext-ready"));\n'
-    template = template.replace('__PRETEXT_SOURCE__', module).replace('__PRETEXT_LICENSE__', license_text.decode())
-    data = json.dumps(build_data(root), ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    def include(text, marker, filename):
+        require(text.count(marker) == 1, f'expected exactly one {marker} marker')
+        return text.replace(marker, (root / DIRECTORY / filename).read_text().strip())
+
+    reader = (root / DIRECTORY / 'reader.html').read_text()
+    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence'):
+        reader = include(reader, f'__{name.upper()}__', name + '.html')
+    payload = build_data(root)
+    require(reader.count('__RUN_ROWS__') == 1, 'missing GPU recording table')
+    reader = reader.replace('__RUN_ROWS__', run_rows(manifest, payload['runs']))
+    reader = reader.replace('__STUDIES__', '__REPO__/blob/main/studies/model_generation')
+    reader = reader.replace('__REPO__', manifest['repository'])
+    script = (root / DIRECTORY / 'reader.js').read_text()
+    for name in ('experiments', 'evidence'):
+        script = include(script, f'__{name.upper()}_SCRIPT__', name + '.js')
+    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'experiments', 'evidence'))
+    for marker, content in [('__READER__', reader), ('__READER_SCRIPT__', script),
+                            ('__READER_STYLE__', style)]:
+        require(template.count(marker) == 1, f'expected exactly one {marker} marker')
+        template = template.replace(marker, content)
+    # Validate the complete evidence bundle, but embed only what the figures use.
+    data = json.dumps(page_data(payload), ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     # JSON lives in a script element: neutralize HTML closing sequences and JS line separators.
     data = data.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     return template.replace(MARKER, data)

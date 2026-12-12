@@ -1,0 +1,65 @@
+<article id="execution" class="reader experiment" data-page="Execution" data-parent="experiments">
+  <header class="title-block">
+    <p class="folio"><a href="#experiments">Experiments</a> / 02 · Execution</p>
+    <h1>Two ways to go <em>faster</em></h1>
+    <p class="deck">A GPU spends less time multiplying matrices. Why does the next word arrive almost exactly when it did before?</p>
+  </header>
+
+  <div class="prose">
+    <p>Start a stopwatch when the program sends the next token to the GPU. Stop when it knows the winning ID. Inside that interval, the CPU queues work and the GPU executes it. A change to one operation can be almost invisible on the stopwatch.</p>
+    <p>These are two attempts to shorten that interval on an M4 Pro running Metal. Each used a fixed input, checked the numerical results and compared against the implementation it would replace.</p>
+    <h2>Send fewer commands</h2>
+    <p>After attention and again after the MLP, the model adds two vectors. The next operation normalizes the sum. A single GPU command can produce both the sum and its normalized version. To keep the arithmetic intact, it must still round the sum to BF16 before normalizing it.</p>
+    <p>This saves two launches per layer. Another change exchanges the roles of two buffers between layers, saving 23 copies. Moving the search for the winning ID onto the GPU adds two launches but lets the host read a small result.</p>
+  </div>
+  <figure class="plate" id="launches">
+    <div class="switch live" id="launch-options" role="group" aria-label="Changes to GPU commands">
+      <button value="1">Fuse add + norm</button><button value="2">Swap + GPU choice</button><button value="3">All three</button>
+    </div>
+    <div id="launch-grid"></div>
+    <div class="command-key key"><span><i class="norm"></i>Separate normalization</span><span><i class="copy"></i>Copy</span><span><i class="pick"></i>Winner selection</span><span><i></i>Other compute</span></div>
+    <p class="result" id="launch-count" aria-live="polite">314 − 48 − 23 + 2 = 245 commands</p>
+    <h3>Active GPU compute · profiled</h3>
+    <div id="active-bars"></div>
+    <h3>Time to a token · unprofiled</h3>
+    <div id="latency-bars"></div>
+    <p class="result" id="launch-effect" aria-live="polite">Combining the changes reduced complete-token latency by 24.51% at 1,024 cached tokens.</p>
+    <figcaption>One new token after 1,024 cached positions. Squares show the order of compute commands. Four mapping blits per step are separate. Active time is the mean of eight profiled iterations. Complete-token time comes from four paired blocks without the profiler. Each pair of bars starts at zero. <a href="#costs">How the clocks differ →</a></figcaption>
+  </figure>
+  <div class="prose">
+    <p>The striking thing about all three changes together is how <em>little</em> the active GPU time moved, from 7.57 to 7.45 ms. Yet the complete token went from 11.01 to 8.37 ms. Saving submission work can pay off even if the GPU does nearly as much arithmetic.</p>
+    <p>The combination qualified at all three tested context lengths. Across the nine numerical comparisons, stored values including scores and cache entries agreed byte for byte. All four implementations produced the same tokens in the recorded streaming tests.</p>
+    <p class="sources"><a href="__STUDIES__/residual-norm.md#mechanism">How the fused kernel preserves rounding ↗</a><a href="#width">What if we speed up one operation instead? →</a></p>
+  </div>
+
+  <section id="width">
+    <div class="prose">
+      <h2>Shorten the busiest operation</h2>
+      <p>With those savings in place, matrix projections accounted for 6.32 of 7.44 active milliseconds in a later profile. The dimensions are known in advance. Why ask a kernel to handle any width when we know exactly which one it will get?</p>
+      <p>I compared the existing kernel with one specialized for those widths. Both used 128 threads per block. In the profiler, the 121 projections fell to 4.96 ms at a history of 1,024 tokens. That’s about 22% less active time. Predict the improvement for a complete token, then change the length of the history.</p>
+    </div>
+    <figure class="plate" id="kernel-clock">
+      <div class="switch live" id="history-options" role="group" aria-label="Initial cached positions">
+        <button value="0">64 cached</button><button value="1">1,024</button><button value="2">3,968</button>
+      </div>
+      <h3>Original screen · repeat a fixed position</h3>
+      <div id="width-bars"></div>
+      <div class="ratios" id="width-ratios" aria-label="Reduction within each paired block"></div>
+      <p class="result" id="width-result" aria-live="polite">The paired reduction was 0.56%. The required reduction was 10.71%.</p>
+      <h3>Follow-up · advance through the reply</h3>
+      <div id="advance-bars"></div>
+      <p class="result" id="advance-result" aria-live="polite">With a growing history the reduction was 2.53%.</p>
+      <figcaption>Unprofiled token latency. The first study kept ten samples per arm per block. The follow-up kept 64. Negative percentages mean a slower candidate. The profiler numbers above apply only at 1,024.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>The original rule required a gain in all four blocks and a median reduction larger than the greater of 5% or the biggest swing between two identical control runs, at <em>every</em> length. No candidate qualified.</p>
+      <p>The long history deserved another look. The same kernel change had helped in all four blocks there. In a longer study with the position advancing, it reduced token latency by 11.26% at 3,968 cached tokens and just 0.76% at 64.</p>
+      <p>Why? At short histories, much of the GPU work finishes while the CPU is still submitting commands. At long histories, attention has to read more past keys and values. By the time the host finishes submitting work, more remains in the queue. Shortening the projections can now shorten the wait.</p>
+      <p>That explains how the first screen could miss a real opportunity on one workload. The follow-up left the original decision in place.</p>
+      <p class="sources"><a href="__STUDIES__/projection-arrangements.md">Original screen ↗</a><a href="__STUDIES__/projection-scheduling.md">Follow-up and timing boundaries ↗</a></p>
+      <nav class="turn-page" aria-label="Continue after execution">
+        <a href="#faster">← Return to the essay</a><a href="#memory">03 · Memory →</a>
+      </nav>
+    </div>
+  </section>
+</article>
