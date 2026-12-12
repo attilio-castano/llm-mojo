@@ -1,0 +1,64 @@
+/* The engine uses the book's masthead, type, page width and navigation. */
+#engine-ui {
+  --line:var(--faint);
+  --wash:var(--soft);
+  --red:var(--rust);
+  --red-wash:var(--orange);
+  width:min(100%,1120px);
+  margin:auto;
+  font:15px/1.55 var(--sans);
+}
+#engine-ui .title-block {padding:clamp(34px,4vw,60px) 0 26px}
+#engine-ui .title-block h1 {font-size:clamp(42px,7.2vw,88px)}
+#engine-ui .deck {max-width:740px;font-size:clamp(20px,1.8vw,25px)}
+.engine-nav {
+  display:flex;align-items:center;justify-content:center;
+  gap:clamp(20px,4vw,52px);border-block:1px solid var(--line);
+  margin:0 auto 32px;font-size:15px;
+}
+.engine-nav a {padding:14px 0;text-decoration:none;position:relative;color:var(--ink)}
+.engine-nav a[aria-current] {color:var(--green)}
+.engine-nav a[aria-current]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:currentColor}
+#engine-ui :is(.map-panel,.rail,.story-card,.start-demo) {border-radius:0;border-inline:none}
+#engine-ui .panel-head h2, #engine-ui .inspector-head h2 {font:400 26px/1.12 var(--serif);letter-spacing:-.035em}
+#engine-ui .inspector-head h2 {color:var(--green)}
+#engine-ui .inspector-section h3, #engine-ui .eyebrow {font:11px/1.5 var(--mono);letter-spacing:.07em;color:var(--green)}
+#engine-ui .inspector-section p, #engine-ui .inspector-head p:not(.eyebrow) {font-size:13px;line-height:1.5}
+#engine-ui .source-button, #engine-ui .map-foot {font-size:12px}
+#engine-ui .component strong {font-size:14px;padding-right:12px}
+#engine-ui .component small {font-size:12px}
+#engine-ui .component.hidden-route {opacity:.62}
+#engine-ui .group-label {font-size:10px;letter-spacing:.035em;gap:6px}
+#engine-ui .map-explanation {font-size:13px}
+#engine-ui .segmented button {font-size:13px}
+#engine-ui :is(.guide-heading,.start-demo-head,.start-section) h2 {font:400 clamp(30px,3.4vw,42px)/1.12 var(--serif);letter-spacing:-.04em}
+#engine-ui .start-view {margin:auto;max-width:816px;padding-top:0}
+#engine-ui .start-demo-head {display:block}
+#engine-ui .story-top {align-items:flex-start}
+#engine-ui .comparison-part strong {font-size:15px}
+#engine-ui .comparison-part p:not(.eyebrow), #engine-ui .change-list button, #engine-ui .story-tabs button, #engine-ui .small {font-size:13px}
+#engine-ui .mobile-inspect {font-size:14px;min-height:44px;align-self:center}
+#engine-ui .start-demo-head p:not(.eyebrow), #engine-ui .guide-heading p {font-size:15px}
+#engine-ui .start-prompt, #engine-ui .start-answer {font:22px/1.4 var(--serif)}
+#engine-ui .next-engine {text-align:center;margin:36px 0}
+#engine-ui .canvas {display:flex;flex-direction:column;gap:40px}
+#engine-ui .canvas>* {min-width:0}
+#engine-ui .guide {padding-top:0}
+.engine-foot,.next-reading {display:flex;align-items:center;flex-wrap:wrap;gap:14px 26px}
+.engine-foot {border-block:1px solid var(--line);padding:17px 0;margin-top:40px;font-size:13px}
+.engine-foot span {margin-right:auto;color:var(--muted);font:12px var(--mono)}
+.next-reading {justify-content:space-between;font:21px/1.4 var(--serif);margin:42px auto 76px}
+@media(max-width:700px) {
+  #engine-ui .title-block {padding:28px 0 22px}
+  #engine-ui .title-block h1 {font-size:clamp(36px,10.6vw,65px)}
+  #engine-ui .folio {font-size:10px;letter-spacing:0}
+  .engine-nav {gap:6px;justify-content:space-between;font-size:clamp(12px,3.4vw,15px);margin-bottom:22px}
+  #engine-ui .canvas {gap:32px}
+  #engine-ui .group-label {font-size:10px}
+  #engine-ui .component strong {font-size:13px;padding-right:0}
+  #engine-ui .panel-head {justify-content:center;text-align:center}
+  #engine-ui .map-foot {font-size:11px}
+  #engine-ui .start-prompt, #engine-ui .start-answer {font-size:19px}
+  .engine-foot span {width:100%}
+  .next-reading {font-size:18px;margin:30px auto 48px}
+}

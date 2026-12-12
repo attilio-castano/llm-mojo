@@ -1,0 +1,69 @@
+<div id="engine-ui" hidden>
+  <article id="main" aria-labelledby="page-title">
+    <header class="title-block">
+      <p class="folio">Qwen2.5-0.5B-Instruct <span>·</span> Mojo on Apple Silicon</p>
+      <h1 id="page-title" data-pretext>Inside the <em>engine</em></h1>
+      <p class="deck" id="page-description"></p>
+    </header>
+    <nav class="engine-nav" aria-label="Inside the engine">
+      <a data-tool="token" href="#view=token&amp;stage=0&amp;component=tokenizer">Architecture</a>
+      <a data-tool="start" href="#view=start">Chat</a>
+      <a data-tool="serving" href="#view=token&amp;route=engine&amp;component=engine&amp;chapter=serving">Serving</a>
+      <a data-tool="faster" href="#view=faster&amp;component=residual">Speed</a>
+      <a data-tool="contract" href="#view=contract&amp;component=selection">Proof</a>
+    </nav>
+    <div id="start-view" class="start-view" hidden>
+      <article class="start-demo" id="reply-demo" aria-labelledby="reply-title">
+        <header class="start-demo-head"><div><p class="eyebrow">Recorded chat · Metal GPU · Turn 1</p><h2 id="reply-title">The first 17 tokens</h2><p>Move one token at a time. Open the IDs below to see which pieces the model chose.</p></div></header>
+        <div class="start-conversation">
+          <div class="start-message"><p class="eyebrow">Your message</p><p id="start-prompt" class="start-prompt"></p></div>
+          <div class="start-message"><p class="eyebrow">The model’s reply · opening excerpt</p><p id="start-answer" class="start-answer"></p><output id="start-token-count" class="start-token-count" for="reply-range"></output></div>
+        </div>
+        <div class="start-playback"><div class="range-row"><label for="reply-range">Move through the recorded tokens</label><input type="range" id="reply-range" min="0" max="17" value="17" step="1"></div><div class="start-control-row"><div class="start-control-buttons"><button type="button" id="replay-reply" aria-pressed="false">Replay excerpt</button><button type="button" id="next-reply-token">Next token →</button><button type="button" id="finish-reply">Show excerpt</button></div><span>Playback is slowed for reading.</span></div><details class="start-token-details"><summary>See the text pieces and their token IDs</summary><div id="start-tokens" class="token-row"></div></details></div>
+        <footer class="start-demo-foot"><p>This excerpt ends at the first sentence. The recording continued to the 128-token limit.</p><p id="start-recording"></p><button type="button" class="text-button" data-source="studies/model_generation/residual-norm.md">Read the recording’s study and measurement scope ↗</button></footer>
+      </article>
+      <section class="start-section" aria-labelledby="mechanism-title">
+        <p class="eyebrow">From text to scores</p><h2 id="mechanism-title">What happens between the message and the reply?</h2><p>Pick a step to see what the engine keeps and which code runs next.</p>
+        <div class="start-mechanism" role="group" aria-label="How a reply is computed"><button type="button" data-explain="0" aria-pressed="true"><small>01 / Text</small><strong>Turn text into numbers</strong></button><button type="button" data-explain="1" aria-pressed="false"><small>02 / Prompt</small><strong>Process the message</strong></button><button type="button" data-explain="2" aria-pressed="false"><small>03 / Choice</small><strong>Select the next token</strong></button><button type="button" data-explain="3" aria-pressed="false"><small>04 / Repeat</small><strong>Reuse earlier work</strong></button></div>
+        <div class="start-explanation"><div aria-live="polite"><h3 id="start-step-title"></h3><p id="start-step-body"></p></div><button type="button" class="start-button" id="inspect-start-step">Inspect this step ↗</button></div>
+        <p class="evidence-note">The recording supplies the tokens. The source code tells us how the engine computed them.</p>
+      </section>
+      <p class="next-engine"><a href="#view=token&amp;route=engine&amp;component=engine&amp;chapter=serving" id="start-serving">See how several requests share a step →</a></p>
+    </div>
+    <div class="main-grid" id="detail-view" hidden>
+      <div class="canvas">
+        <section class="map-panel" id="engine-map" aria-labelledby="map-title">
+          <div class="panel-head"><h2 id="map-title">Where the work happens</h2><div class="segmented" role="group" aria-label="Execution route"><button type="button" data-route="direct" aria-pressed="true">Direct chat</button><button type="button" data-route="engine" aria-pressed="false">Serving core</button></div></div>
+          <div class="architecture">
+            <div class="map-flow">
+              <div class="map-group"><div class="group-label"><span>01 · Text & session</span><span>CPU</span></div><button class="component" data-component="tokenizer"><strong>Tokenizer <span class="node-arrow">↗</span></strong><small>Text ↔ token IDs</small></button><button class="component" data-component="history"><strong>Conversation history <span class="node-arrow">↗</span></strong><small>Template, tokens, stop rules</small></button></div>
+              <div class="map-group"><div class="group-label"><span>02 · Work & ownership</span><span>CPU</span></div><button class="component" data-component="session" data-route-node="direct"><strong>Chat session <span class="node-arrow">↗</span></strong><small>Submit the uncached suffix</small></button><button class="component" data-component="engine" data-route-node="engine"><strong>EngineCore <span class="node-arrow">↗</span></strong><small>Admit → schedule → StepBatch</small></button></div>
+              <div class="map-group"><div class="group-label"><span>03 · Model computation</span><span>GPU</span></div><button class="component" data-component="model"><strong>Qwen model <span class="node-arrow">↗</span></strong><small>Embedding → 24 decoder layers</small></button><button class="component" data-component="selection"><strong>Head & token selection <span class="node-arrow">↗</span></strong><small>151,936 scores → one token ID</small></button></div>
+              <div class="map-group"><div class="group-label"><span>04 · Execution bridge</span><span>CPU</span></div><button class="component" data-component="runner" data-route-node="engine"><strong>Model runner <span class="node-arrow">↗</span></strong><small>Execute the scheduled rows</small></button></div>
+              <div class="map-group"><div class="group-label"><span>05 · Cache storage</span><span>SHARED</span></div><button class="component" data-component="blocks"><strong>Block manager <span class="node-arrow">↗</span></strong><small>Sequence positions → block table</small></button><button class="component" data-component="kv"><strong>KV pool <span class="node-arrow">↗</span></strong><small>Per-layer keys and values</small></button></div>
+              <div class="map-group"><div class="group-label"><span>06 · Device execution</span><span>METAL</span></div><button class="component" data-component="gpu"><strong>Ordered GPU work <span class="node-arrow">↗</span></strong><small>Launch, synchronize, read back</small></button></div>
+            </div>
+            <p class="map-explanation" id="route-description"></p>
+          </div>
+          <details class="decoder-detail"><summary>Inspect attention, the MLP and the residual path inside one layer</summary><div class="kernel-chain"><button type="button" data-component="attention">RMSNorm → QKV → RoPE → attention</button><button type="button" data-component="mlp">Gate / up → SiLU × up → down</button><button type="button" data-component="residual">Residual + RMSNorm</button></div></details>
+          <div class="map-foot"><span><i class="legend-line"></i>Highlighted in this step</span><span><i class="legend-line dashed"></i>Cache mapping / access</span><span>Select a component to inspect its code and evidence</span></div>
+        </section>
+        <section class="guide" id="guide" aria-live="polite" aria-atomic="false"></section>
+        <button type="button" class="mobile-inspect" id="open-inspector">Inspect selected component ↗</button>
+      </div>
+      <aside class="rail" id="inspector" aria-label="Component inspector" tabindex="-1"></aside>
+    </div>
+    <footer class="engine-foot">
+      <span id="header-revision"></span>
+      <button type="button" class="text-button" data-source="docs/experiments.md">Measurement method ↗</button>
+      <button type="button" class="text-button" id="share">Copy this view</button>
+    </footer>
+    <aside class="next-reading" aria-label="Related reading">
+      <a id="related-reading" href="#sentence">Back to the essay</a>
+      <a href="#builds">Check the recordings →</a>
+    </aside>
+  </article>
+  <div class="inspector-backdrop" id="inspector-backdrop"></div>
+  <dialog class="source-dialog" id="source-dialog" aria-labelledby="source-title"><div class="dialog-head"><div><h2 id="source-title"></h2><p id="source-location"></p></div><button type="button" id="close-source" aria-label="Close source excerpt">×</button></div><pre class="source-code" id="source-code"></pre><div class="dialog-footer"><a id="source-link" target="_blank" rel="noopener noreferrer">Full file at recorded revision ↗</a><span id="source-hash" class="mono"></span></div></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>

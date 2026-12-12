@@ -2,7 +2,7 @@
 
 Open [the website](https://attilio-castano.github.io/llm-mojo/) or open
 [index.html](index.html) directly from a clone. This one file contains the
-essay, four experiments, the evidence guide and the original engine explorer.
+essay, four experiments, the interactive engine and the evidence guide.
 No server, model files or network connection are needed to use the figures.
 Links to full studies and source on GitHub require a connection.
 
@@ -25,10 +25,14 @@ Links to full studies and source on GitHub require a connection.
   GPU recordings to their source revisions. The builder checks the recorded
   hardware and uses the compiler and runtime versions from each archive.
 - [Engine](https://attilio-castano.github.io/llm-mojo/#view=token) opens the
-  component map. Follow a chat, inspect a 46-step serving batch, compare two
-  optimization decisions or trace a token-selection plan. The original
-  [introduction](https://attilio-castano.github.io/llm-mojo/#view=start)
-  retains its 17-token chat excerpt.
+  architecture map. Select a component to see its source and evidence.
+  In [Chat](https://attilio-castano.github.io/llm-mojo/#view=start), replay
+  17 tokens and inspect the code behind each stage.
+  [Serving](https://attilio-castano.github.io/llm-mojo/#view=token&route=engine&chapter=serving)
+  follows a batch through 46 steps.
+  [Speed](https://attilio-castano.github.io/llm-mojo/#view=faster) compares two
+  optimization decisions. [Proof](https://attilio-castano.github.io/llm-mojo/#view=contract)
+  traces a token-selection plan. Existing `#view=` links open in this same layout.
 
 The reading pages use ordinary fragment links. A link names a page or a
 figure. Changing a figure in place does not update the URL. In the engine,
@@ -45,7 +49,7 @@ recorded engine timestamps.
 
 [figures.py](figures.py) derives the web data from the inputs identified in
 [recordings.json](recordings.json). The observations span multiple builds.
-The source revision shown in the original engine belongs to that view.
+The source revision at the foot of each engine view applies to that view.
 
 | Figure | Inputs and comparison |
 | --- | --- |
@@ -174,13 +178,14 @@ of the recorded versions stable.
 Edit the source files and regenerate `index.html` with the command above.
 
 - `reader.html`, `reader.css` and `reader.js` provide the reading layout,
-  navigation and controls for `essay.html`.
+  shared navigation and controls for `essay.html`.
 - `experiments.html` links the four chapter files. Their interactions and styles
   live in `experiments.js` and `experiments.css`.
 - `evidence.html`, `evidence.js` and `evidence.css` contain the evidence guide
   and the two decision inspectors.
-- `explorer.template.html` supplies the document shell and historical engine
-  views. `build.py` assembles these pieces and embeds the recorded data.
+- `engine.html` and `engine.css` place the five engine views in the reading layout.
+  `explorer.template.html` supplies the document shell and the interactive tools.
+  `build.py` assembles these pieces and embeds the recorded data.
 - `twelfth-token.svg` illustrates the repository README. It is separate from the
   standalone website.
 

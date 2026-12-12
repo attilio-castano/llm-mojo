@@ -1,7 +1,4 @@
-/* A reading column with wider plates. The technical explorer keeps its own layout. */
-.return-links {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 32px;font-size:11px}
-#book [tabindex="-1"]:focus, #main:focus, #guide:focus {outline:none}
-@media(max-width:700px){.return-links {position:static;margin:10px 0 8px;gap:18px;font-size:13px}}
+/* Shared reading column, plates and site navigation. */
 #book {
   --faint: #deded3;
   --ink: #172d29;
@@ -23,6 +20,7 @@
   min-height: 100vh;
   overflow-wrap: anywhere;
 }
+#book [tabindex="-1"]:focus {outline:none}
 #book [hidden], #book .live, #book.ready .fallback {display:none}
 #book a {text-decoration-thickness:1px; text-underline-offset:.19em}
 #book a:hover {color:var(--rust)}
@@ -58,7 +56,7 @@
 #book .spread {margin:0 auto 44px;width:min(100%,940px)}
 #book .prose {width:min(var(--column),100%);margin:auto;font:400 21px/1.61 var(--serif);letter-spacing:-.008em}
 #book .prose p {margin:0 0 1.16em;text-wrap:pretty}
-#book h2 {font:400 clamp(36px,4.5vw,55px)/1.07 var(--serif);letter-spacing:-.045em;margin:0 auto .52em;text-wrap:balance}
+#book .reader h2 {font:400 clamp(36px,4.5vw,55px)/1.07 var(--serif);letter-spacing:-.045em;margin:0 auto .52em;text-wrap:balance}
 #book .reader > section {margin:clamp(64px,8vw,105px) auto 0}
 #book .contents {display:flex;gap:10px 22px;justify-content:center;flex-wrap:wrap;margin:44px auto 0;padding:19px 0;width:min(100%,850px);border-block:1px solid var(--faint);font-size:14px}
 #book .contents a {text-decoration:none}
@@ -70,13 +68,13 @@
 #book figcaption {margin:22px 0 0;color:var(--muted);font:14px/1.56 var(--sans);text-wrap:pretty}
 #book figcaption b {color:var(--ink);font:600 12px var(--mono);margin-right:6px}
 #book figcaption a {white-space:normal}
-#book button {min-height:38px;padding:7px 14px;border:1px solid var(--faint);border-radius:4px;font:500 14px/1.3 var(--sans);color:var(--green);background:var(--panel)}
-#book button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:white}
-#book button:hover:not(:disabled) {border-color:var(--green)}
+#book :where(.reader) button {min-height:38px;padding:7px 14px;border:1px solid var(--faint);border-radius:4px;font:500 14px/1.3 var(--sans);color:var(--green);background:var(--panel)}
+#book :where(.reader) button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:white}
+#book :where(.reader) button:hover:not(:disabled) {border-color:var(--green)}
 #book input[type=range] {accent-color:var(--green);cursor:pointer;min-width:0;height:30px}
-#book.ready .controls, #book.ready .switch, #book .legend {display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
-#book .controls {gap:10px;margin:20px auto 0;font-size:14px}
-#book .controls input {flex:1;max-width:300px}
+#book.ready :where(.reader) .controls, #book.ready .switch, #book .legend {display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+#book :where(.reader) .controls {gap:10px;margin:20px auto 0;font-size:14px}
+#book :where(.reader) .controls input {flex:1;max-width:300px}
 #book .switch {gap:5px;margin:0 auto 24px}
 #book output {font:13px var(--mono);font-variant-numeric:tabular-nums}
 #book .result {text-align:center;margin:20px auto 0;font-size:16px;max-width:600px;text-wrap:balance}
@@ -192,14 +190,14 @@
   #book .comparison-strip span {font-size:11px}
   #book .comparison-strip {font-size:13px}
   #book .layers-label {font-size:11px}
-  #book button {min-height:44px;padding:7px 10px;font-size:13px}
+  #book :where(.reader) button {min-height:44px;padding:7px 10px;font-size:13px}
   #book .result {font-size:15px}
   #book .intervals>div {grid-template-columns:72px 1fr;font-size:13px}
   #book .axis-scale {margin-left:72px;font-size:10px}
   #book .pass {padding-right:29px}
   #book .pass svg {width:26px}
   #book .pass strong {font-size:21px}
-  #book .controls {gap:7px}
+  #book :where(.reader) .controls {gap:7px}
   #book .tracks>div {grid-template-columns:56px 1fr;font-size:13px}
   #book .prose .coda {font-size:28px}
   #book .colophon {gap:16px}

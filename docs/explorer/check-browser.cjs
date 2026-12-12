@@ -157,18 +157,42 @@ async function check(browser) {
   assert.match(await read("#percentile-table"), /12\.79.*55\.41/s);
   assert.match(await read("#gap-result"), /p95 goes up/);
 
-  await visit("view=start", "#start-title");
+  async function enginePage(tool) {
+    await visible(`#reading #engine-ui .engine-nav [data-tool="${tool}"][aria-current="page"]`);
+    assert.equal(await read(".mast nav [aria-current='page']"), "Engine");
+    assert.equal(await read("#book h1:visible"), "Inside the engine");
+    assert.equal(await page.locator("#book .colophon").isVisible(), true);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+  }
+  await click(".mast [href='#evidence']");
+  await visible("#evidence");
+  await click(".mast [href^='#view=token']");
+  await enginePage("token");
+  await page.goBack();
+  await visible("#evidence");
+  await page.goForward();
+  await enginePage("token");
+  await click(".engine-nav [data-tool='start']");
+  await enginePage("start");
   await move("#reply-range", 1);
   await click("#next-reply-token");
   assert.equal(await page.inputValue("#reply-range"), "2");
+  await click("[data-explain='2']");
+  await click("#inspect-start-step");
+  await visible("#guide [data-stage='2'][aria-current='step']");
+  assert.match(page.url(), /component=selection/);
+  await page.goBack();
+  await visible("#start-view [data-explain='2'][aria-pressed='true']");
+  assert.equal(await page.inputValue("#reply-range"), "2");
   await click("#start-serving");
+  await enginePage("serving");
   await click("[data-action='next-step']");
   assert.match(page.url(), /chapter=serving.*step=1/);
   await visit("view=contract&plan=missing-input&scenario=tie", "#guide");
   await visible("[data-plan='missing-input'][aria-pressed='true']");
   await visit("view=faster&case=rejected", "#guide");
   await visible("[data-case='rejected'][aria-pressed='true']");
-  await click(".return-links [href='#essay']");
+  await click(".mast nav [href='#essay']");
   await visible("#essay");
   await click(".mast [href^='#view=token']");
   await visible("#detail-view");
@@ -184,9 +208,21 @@ async function check(browser) {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#inspector").isVisible(), false);
 
+  await click(".mast [href='#evidence']");
+  await visible("#evidence");
+  await click(".mast [href^='#view=token']");
+  await enginePage("token");
   const pages = await page.locator("[data-page]").evaluateAll(items => items.map(item => item.id));
   for (const width of [320, 390, 640, 768, 1024, 1360]) {
     await page.setViewportSize({width, height:800});
+    await visit("view=token", "#engine-map");
+    for (const tool of ["start", "serving", "faster", "contract", "token"]) {
+      await click(`.engine-nav [data-tool="${tool}"]`);
+      await enginePage(tool);
+      const extent = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(extent <= width, `${tool} extends to ${extent}px at ${width}px`);
+      if (tool !== "start" && width <= 1000) await visible("#open-inspector");
+    }
     for (const id of pages) {
       await visit(id, "#" + id);
       const extent = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -199,7 +235,7 @@ async function check(browser) {
   for (const id of pages) assert.ok(await plain.locator("#" + id).isVisible(), id);
   assert.equal(await plain.locator("#book button:visible").count(), 0);
   assert.equal(await plain.locator("#reply-a mark").textContent(), "third");
-  console.log(`Checked ${pages.length} reading pages at six widths, playback, evidence, engine links, history and script-free text.`);
+  console.log(`Checked ${pages.length} reading pages and five engine views at six widths, playback, evidence, engine links, history and script-free text.`);
 }
 
 (async () => {

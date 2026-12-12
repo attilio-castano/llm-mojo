@@ -539,7 +539,7 @@ def render(root=ROOT):
         return text.replace(marker, (root / DIRECTORY / filename).read_text().strip())
 
     reader = (root / DIRECTORY / 'reader.html').read_text()
-    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence'):
+    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence', 'engine'):
         reader = include(reader, f'__{name.upper()}__', name + '.html')
     payload = build_data(root)
     require(reader.count('__RUN_ROWS__') == 1, 'missing GPU recording table')
@@ -549,7 +549,7 @@ def render(root=ROOT):
     script = (root / DIRECTORY / 'reader.js').read_text()
     for name in ('experiments', 'evidence'):
         script = include(script, f'__{name.upper()}_SCRIPT__', name + '.js')
-    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'experiments', 'evidence'))
+    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'experiments', 'evidence', 'engine'))
     for marker, content in [('__READER__', reader), ('__READER_SCRIPT__', script),
                             ('__READER_STYLE__', style)]:
         require(template.count(marker) == 1, f'expected exactly one {marker} marker')

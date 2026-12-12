@@ -1,5 +1,5 @@
-// Static HTML remains readable with scripts disabled. Hashes select the reading
-// pages or hand off to the historical explorer's parameterized views.
+// Static HTML remains readable with scripts disabled. Fragments select
+// articles, individual figures or a recorded state inside the engine.
 (() => {
   const book = $('book');
   const F = DATA.figures;
@@ -182,24 +182,23 @@
     stopReply();
     closeInspector();
     const hash = location.hash.slice(1);
-    const engine = new URLSearchParams(hash).has('view');
-    book.hidden = engine;
-    $('engine-ui').hidden = !engine;
+    const params = new URLSearchParams(hash);
+    const engine = params.has('view');
+    const target = document.getElementById(hash);
+    const page = engine ? $('engine-ui') : target?.closest('[data-page]') || $('essay');
+    for (const item of book.querySelectorAll('[data-page], #engine-ui')) item.hidden = item !== page;
+    for (const a of book.querySelectorAll('.mast nav a')) {
+      const active = engine ? a.hash.startsWith('#view=') : a.hash === '#' + (page.dataset.parent || page.id);
+      if (active) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    }
     if (engine) {
-      document.title = 'Inside the engine · llm-mojo';
       Object.assign(state, defaults);
       readHash();
       render();
-      const guide = ['faster','contract'].includes(state.view) || state.chapter === 'serving';
-      position(guide ? $('guide') : $('main'), guide);
+      const guide = params.get('focus') === 'guide' && state.view === 'token';
+      position(guide ? $('guide') : $('reading'), guide);
       return;
-    }
-    const target = document.getElementById(hash);
-    const page = target?.closest('[data-page]') || $('essay');
-    for (const item of book.querySelectorAll('[data-page]')) item.hidden = item !== page;
-    for (const a of book.querySelectorAll('.mast nav a')) {
-      if (a.hash === '#' + (page.dataset.parent || page.id)) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
     }
     document.title = (page === $('essay') ? 'The twelfth token' : page.dataset.page) + ' · llm-mojo';
     const anchor = target && target !== page && page.contains(target);
