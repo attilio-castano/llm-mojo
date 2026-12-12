@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="How does a language model turn your message into a reply? Explore an inference engine built from first principles in Mojo on an Apple Silicon Mac.">
+<meta name="description" content="The same five tokens produced two different replies. Follow a Mojo inference engine from the words on screen to the arithmetic on an Apple GPU.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%275%27 fill=%27%23245e49%27/%3E%3Ctext x=%278%27 y=%2723%27 font-family=%27monospace%27 font-size=%2724%27 fill=%27white%27%3Em%3C/text%3E%3C/svg%3E">
-<title>llm-mojo — Inside the engine</title>
+<title>The twelfth token · llm-mojo</title>
 <style>
 :root{--paper:#f8f7f2;--panel:#fffefa;--ink:#252f2b;--muted:#68726b;--line:#dedfd5;--green:#245e49;--wash:#e8efe6;--ochre:#98682d;--ochre-wash:#f4ecdc;--blue:#466677;--blue-wash:#eaf0f2;--red:#a14738;--red-wash:#f7eae4;--serif:Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--sans)}button,input,select{font:inherit}button,a,input,select{touch-action:manipulation}button{color:inherit;cursor:pointer}button:disabled{cursor:default;opacity:.42}a{color:var(--green);text-underline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ochre);outline-offset:4px}button{border:1px solid var(--line);background:var(--panel);border-radius:5px}button:hover:not(:disabled){border-color:var(--green)}button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}h1,h2,h3,p{margin-top:0}h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.035em}h1{font-size:clamp(34px,3.4vw,54px);line-height:1.06;margin-bottom:15px}h2{font-size:29px;line-height:1.15;margin-bottom:12px}h3{font-size:14px;line-height:1.4;margin-bottom:8px}p{margin-bottom:14px}small,.small{font-size:12px;color:var(--muted)}.mono{font-family:var(--mono);font-size:11px}.eyebrow{font:10px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}.skip{position:fixed;top:-70px;left:225px;background:var(--panel);padding:12px;z-index:20}.skip:focus{top:10px}
@@ -26,13 +26,586 @@
 @media(max-width:1150px){.start-hero{gap:28px;grid-template-columns:minmax(0,1.4fr) minmax(210px,.8fr)}.start-hero h1{font-size:48px}.start-conversation{gap:17px}.start-questions{gap:20px}}
 @media(max-width:1000px){.start-hero{grid-template-columns:minmax(0,1fr)}.start-note{max-width:680px}.start-hero h1{max-width:780px;font-size:55px}.start-next{align-items:start;flex-direction:column}.start-milestone{grid-template-columns:110px minmax(0,1fr)}.start-milestone button{grid-column:2;min-height:30px}.start-questions{gap:18px}}
 @media(max-width:700px){.navigation button{gap:5px;padding:8px 5px;font-size:10px}.navigation .nav-index{display:none}.start-view{padding-top:28px}.start-hero{padding-bottom:28px;gap:24px}.start-hero h1{font-size:42px}.start-lede{font-size:15px}.start-note{padding-left:17px}.start-note p{font-size:13px}.start-demo-head{padding:20px 18px 0;flex-direction:column;gap:0}.start-demo-head h2{font-size:28px}.start-demo-head .badge{margin-bottom:18px}.start-conversation{grid-template-columns:minmax(0,1fr);padding:0 18px 18px;gap:12px}.start-message{padding:14px}.start-answer{font-size:21px;min-height:130px}.start-playback,.start-demo-foot{padding:14px 18px}.start-control-row{align-items:start;flex-direction:column;gap:8px}.start-playback .range-row{flex-wrap:wrap;gap:2px}.start-playback input{flex-basis:100%}.start-section{padding-top:36px}.start-mechanism{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px}.start-mechanism button{min-height:91px;padding:12px}.start-explanation{grid-template-columns:minmax(0,1fr);gap:17px;padding:19px}.start-explanation .start-button{justify-self:start}.start-questions{grid-template-columns:minmax(0,1fr);gap:22px}.start-question h3{margin-bottom:8px}.start-question p{margin-bottom:5px}.start-progress-head{align-items:start;flex-direction:column;gap:0}.start-milestone{grid-template-columns:minmax(0,1fr);gap:10px}.start-milestone button{grid-column:auto;justify-self:start}.start-next{padding:20px}.start-next .start-actions{flex-shrink:1}.start-view .footer{font-size:10px}}
+/* A reading column with wider plates. The technical explorer keeps its own layout. */
+.return-links {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 32px;font-size:11px}
+#book [tabindex="-1"]:focus, #main:focus, #guide:focus {outline:none}
+@media(max-width:700px){.return-links {position:static;margin:10px 0 8px;gap:18px;font-size:13px}}
+#book {
+  --faint: #deded3;
+  --ink: #172d29;
+  --muted: #53635f;
+  --green: #086550;
+  --rust: #ad4122;
+  --soft: #e0eee6;
+  --orange: #fbe3d8;
+  --panel: #fffef9;
+  --paper: #faf9f4;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  --column: 680px;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.5 var(--sans);
+  padding: 0 clamp(18px, 4vw, 64px);
+  min-height: 100vh;
+  overflow-wrap: anywhere;
+}
+#book [hidden], #book .live, #book.ready .fallback {display:none}
+#book a {text-decoration-thickness:1px; text-underline-offset:.19em}
+#book a:hover {color:var(--rust)}
+#book :target {scroll-margin-top:24px}
+#book .book-skip {position:absolute;left:16px;top:-100px;padding:12px;background:var(--panel);z-index:3}
+#book .book-skip:focus {top:10px}
+#book .mast, #book .colophon {
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  width:min(100%,1160px);margin:auto;
+}
+#book .mast {min-height:74px;border-bottom:1px solid var(--faint);font-size:14px}
+#book .mast nav {display:flex;gap:clamp(20px,3vw,40px)}
+#book .mast a {text-decoration:none;color:inherit;padding:10px 0}
+#book .mast a:hover, #book .mast a[aria-current] {color:var(--green);text-decoration:underline;text-underline-offset:7px}
+#book .signature {font:600 19px var(--mono);letter-spacing:-.065em;display:flex;align-items:center;gap:11px}
+#book .repo {text-align:right;min-width:135px}
+#book .colophon {border-top:1px solid var(--faint);font-size:14px;padding:24px 0 42px;flex-wrap:wrap}
+#book .glyph {display:inline-flex;gap:2px;vertical-align:middle;color:var(--green)}
+#book .glyph i {display:block;width:5px;height:14px;background:currentColor;border-radius:1px}
+#book .split i:last-child {margin-left:3px}
+#book .signature i {height:18px;width:5px}
+#book .signature i:last-child {background:var(--rust)}
+#book .reader {margin:auto;padding-bottom:80px;max-width:1120px}
+#book .title-block {text-align:center;padding:clamp(40px,5.4vw,82px) 0 36px}
+#book .folio, #book .legend, #book .detour span, #book .eyeline {
+  font:500 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.11em;color:var(--muted)
+}
+#book .folio span {margin:0 5px}
+#book .title-block h1 {font:400 clamp(58px,8.4vw,112px)/1.02 var(--serif);letter-spacing:-.062em;margin:0 auto .22em;text-wrap:balance}
+#book .title-block h1 em {color:var(--green)}
+#book .deck {font:400 clamp(21px,2vw,28px)/1.32 var(--serif);max-width:680px;margin:0 auto;letter-spacing:-.02em;text-wrap:balance}
+#book .spread {margin:0 auto 44px;width:min(100%,940px)}
+#book .prose {width:min(var(--column),100%);margin:auto;font:400 21px/1.61 var(--serif);letter-spacing:-.008em}
+#book .prose p {margin:0 0 1.16em;text-wrap:pretty}
+#book h2 {font:400 clamp(36px,4.5vw,55px)/1.07 var(--serif);letter-spacing:-.045em;margin:0 auto .52em;text-wrap:balance}
+#book .reader > section {margin:clamp(64px,8vw,105px) auto 0}
+#book .contents {display:flex;gap:10px 22px;justify-content:center;flex-wrap:wrap;margin:44px auto 0;padding:19px 0;width:min(100%,850px);border-block:1px solid var(--faint);font-size:14px}
+#book .contents a {text-decoration:none}
+#book .contents a:hover {text-decoration:underline}
+#book .detour {display:block;margin:34px auto;padding:18px 0 22px;border-block:1px solid var(--faint);font:400 26px/1.25 var(--serif);text-decoration:none;letter-spacing:-.02em}
+#book .detour:hover {border-color:var(--rust)}
+#book .detour span {display:block;margin-bottom:7px}
+#book .plate {max-width:816px;margin:38px auto;padding:28px 34px 20px;border-block:1px solid var(--faint);background:var(--panel)}
+#book figcaption {margin:22px 0 0;color:var(--muted);font:14px/1.56 var(--sans);text-wrap:pretty}
+#book figcaption b {color:var(--ink);font:600 12px var(--mono);margin-right:6px}
+#book figcaption a {white-space:normal}
+#book button {min-height:38px;padding:7px 14px;border:1px solid var(--faint);border-radius:4px;font:500 14px/1.3 var(--sans);color:var(--green);background:var(--panel)}
+#book button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:white}
+#book button:hover:not(:disabled) {border-color:var(--green)}
+#book input[type=range] {accent-color:var(--green);cursor:pointer;min-width:0;height:30px}
+#book.ready .controls, #book.ready .switch, #book .legend {display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+#book .controls {gap:10px;margin:20px auto 0;font-size:14px}
+#book .controls input {flex:1;max-width:300px}
+#book .switch {gap:5px;margin:0 auto 24px}
+#book output {font:13px var(--mono);font-variant-numeric:tabular-nums}
+#book .result {text-align:center;margin:20px auto 0;font-size:16px;max-width:600px;text-wrap:balance}
+#book mark {background:var(--soft);color:var(--green);border-radius:3px;box-shadow:0 0 0 2px var(--soft)}
+#book .strand:last-child mark, #book mark.accent {background:var(--orange);color:var(--rust);box-shadow:0 0 0 2px var(--orange)}
+#book .prose .coda {font:italic 33px/1.24 var(--serif);color:var(--green);letter-spacing:-.025em;margin-block:38px}
+#book .prose aside {font:16px/1.6 var(--sans);border-top:1px solid var(--faint);padding-top:22px;color:var(--muted)}
+
+/* Opening comparison */
+#book .opening {text-align:center}
+#book .prompt-ids {display:inline-flex;gap:5px;max-width:100%;font:24px var(--serif);letter-spacing:-.02em}
+#book .prompt-ids span {display:block;padding:9px 17px 8px;border-radius:4px;border:1px solid #d8d9cb;background:var(--panel)}
+#book .prompt-ids small {display:block;font:11px var(--mono);letter-spacing:.035em;color:var(--muted);margin-top:5px}
+#book .fork {display:block;width:100%;height:45px;margin:0 auto 8px;overflow:visible}
+#book .fork path {stroke:var(--green);stroke-width:1.35;fill:none;vector-effect:non-scaling-stroke}
+#book .fork path+path {stroke:var(--rust)}
+#book .fork circle {fill:var(--green)}
+#book .fork circle:last-child {fill:var(--rust)}
+#book .twins {display:grid;grid-template-columns:1fr 1fr;margin:auto}
+#book .strand {padding-inline:5%}
+#book .legend {gap:10px;color:var(--green);font-size:12px}
+#book .strand:last-child :is(.legend,.glyph) {color:var(--rust)}
+#book .strand p {font:clamp(22px,2.08vw,28px)/1.38 var(--serif);margin:13px auto 0;letter-spacing:-.024em;min-height:4.14em;text-wrap:balance}
+#book.ready .playback {display:flex;align-items:center;gap:22px;margin:22px auto 0;width:min(100%,600px)}
+#book .scrub {flex:1;position:relative;display:flex;align-items:center}
+#book .scrub input {margin:0;width:100%}
+#book .scrub #jump {position:absolute;top:22px;left:calc(35.484% + 2px);transform:translateX(-50%);font:12px var(--mono);padding:0 9px;min-height:28px;color:var(--rust);background:none;border:0;text-decoration:underline}
+#book .opening figcaption {margin-top:26px;font-size:13px}
+#book #replay {min-width:82px}
+
+/* One prediction and its stored context */
+#book .pass {position:relative;width:min(100%,540px);padding-right:48px;margin:auto;display:grid;gap:13px;justify-items:center;text-align:center}
+#book .pass strong {display:block;font:24px/1.25 var(--serif);letter-spacing:-.02em}
+#book .pass small {font:12px var(--mono);color:var(--muted)}
+#book #context, #book #choice {color:var(--green);font-style:italic}
+#book .pass svg {position:absolute;height:84%;width:40px;top:6%;right:0;fill:none;stroke:var(--green);stroke-width:1.5}
+#book .layers {width:85%;height:32px;background:repeating-linear-gradient(90deg,var(--green) 0 3%,transparent 3% calc(100% / 24))}
+#book .layers-label {font:13px/1.4 var(--mono)}
+#book .scoreline {padding:5px 15px;border-block:1px solid var(--faint);color:var(--green)}
+#book .work-grid {display:grid;grid-template-columns:1fr 1fr;gap:5%;text-align:center}
+#book .tiles {width:min(100%,260px);margin:18px auto;display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+#book .tiles i {border-radius:2px;aspect-ratio:1}
+#book .tiles .new {background:var(--green)}
+#book .tiles .saved {border:1px solid #7fae98;background:var(--soft)}
+#book .work-grid strong {font:16px var(--mono);color:var(--green)}
+#book .intervals {max-width:530px;margin:30px auto}
+#book .intervals>div {display:grid;grid-template-columns:90px 1fr;align-items:center;font-size:14px;margin:18px auto}
+#book .axis {height:26px;background:repeating-linear-gradient(90deg,#e7e7dc 0 1px,transparent 1px 20%);border-right:1px solid #e7e7dc;position:relative}
+#book .axis i {display:block;position:absolute;width:40%;height:100%;color:var(--rust);border-inline:2px solid;background:var(--orange)}
+#book .axis-scale {position:relative;height:15px;margin-left:90px;color:var(--muted);font:11px var(--mono)}
+#book .axis-scale span {position:absolute;left:var(--x);transform:translateX(-50%)}
+#book .axis i:before {content:"";position:absolute;inset:0 auto 0 50%;width:2px;background:currentColor;transform:translateX(-1px)}
+#book #leader {left:60%;color:var(--green);background:var(--soft);transition:left .3s}
+#book .command-row {display:grid;grid-template-columns:105px 1fr 85px;align-items:center;gap:15px;margin:16px 0;font:14px var(--mono)}
+#book .command-row b {text-align:right;font-weight:500}
+#book .command-row div {display:grid;grid-template-columns:repeat(48,1fr);gap:2px}
+#book :is(.command-key,.command-row) i {aspect-ratio:1;display:block;background:var(--green)}
+#book .command-key {margin-top:24px}
+#book :is(.command-key,.command-row) .copy {background:#c65a32}
+#book :is(.command-key,.command-row) .norm {background:#779bce}
+#book :is(.command-key,.command-row) .pick {background:#dc9222}
+#book .tracks {display:grid;gap:14px;margin:30px 0}
+#book .tracks>div {display:grid;grid-template-columns:76px 1fr;align-items:center;gap:10px;font-size:14px}
+#book .tracks .line {position:relative;background:linear-gradient(var(--faint),var(--faint)) center/100% 1px no-repeat;height:22px}
+#book .line i {position:absolute;top:2px;height:18px;background:var(--green);width:3px;transform:translateX(-1px)}
+#book .tracks>div:nth-child(even) i {background:var(--rust)}
+#book .ticks {display:flex;justify-content:space-between;font:11px var(--mono);color:var(--muted)}
+#book .indices {text-align:center;font:14px var(--mono);margin:20px auto;color:var(--muted)}
+#book .continuation {max-width:550px;font:26px/1.45 var(--serif);letter-spacing:-.02em;margin:0 auto}
+@media(max-width:700px){
+  #book .mast {flex-wrap:wrap;gap:0;padding:7px 0 4px}
+  #book .mast nav {order:3;justify-content:space-between;width:100%;gap:4px;font-size:13px}
+  #book .repo {min-width:0;font-size:13px}
+  #book .signature {font-size:17px}
+  #book .title-block {padding:32px 0 24px}
+  #book .title-block h1 {font-size:clamp(37px,10.6vw,68px);letter-spacing:-.057em}
+  #book .folio {font-size:10px;margin-bottom:12px;letter-spacing:.035em}
+  #book .deck {font-size:20px}
+  #book .prompt-ids {font-size:clamp(17px,4.6vw,23px);gap:3px}
+  #book .prompt-ids span {padding:7px clamp(6px,2.1vw,14px)}
+  #book .prompt-ids small {font-size:10px}
+  #book .fork {height:32px}
+  #book .strand {padding:0 4%}
+  #book .strand p {font-size:clamp(17px,4.5vw,21px);min-height:7em;text-wrap:pretty}
+  #book .legend {font-size:10px;letter-spacing:.02em;gap:5px}
+  #book .legend .glyph {gap:1px}
+  #book .legend i {width:3px;height:11px}
+  #book.ready .playback {gap:10px;margin-top:16px}
+  #book .opening figcaption {font-size:12px}
+  #book .prose {font-size:19px;line-height:1.55}
+  #book .plate {padding:22px 14px 18px;margin:28px -6px}
+  #book .command-row {grid-template-columns:1fr auto;gap:6px}
+  #book .command-row div {grid-row:2;grid-column:1/-1;gap:1px}
+  #book .continuation {font-size:22px}
+  #book .layers-label {font-size:11px}
+  #book button {min-height:44px;padding:7px 10px;font-size:13px}
+  #book .result {font-size:15px}
+  #book .intervals>div {grid-template-columns:72px 1fr;font-size:13px}
+  #book .axis-scale {margin-left:72px;font-size:10px}
+  #book .pass {padding-right:29px}
+  #book .pass svg {width:26px}
+  #book .pass strong {font-size:21px}
+  #book .controls {gap:7px}
+  #book .tracks>div {grid-template-columns:56px 1fr;font-size:13px}
+  #book .prose .coda {font-size:28px}
+  #book .colophon {gap:16px}
+}
+@media (prefers-reduced-motion:reduce) {#book * {transition:none!important}}
+
+#book .directory section {padding:36px 0 14px;border-top:1px solid var(--faint)}
+#book .directory h2 {font-size:clamp(33px,4vw,47px)}
+#book .dossier .title-block h1, #book .directory .title-block h1 {font-size:clamp(41px,8vw,90px)}
+#book .prose .eyeline {color:var(--green);margin-bottom:14px}
+#book .prose code {font: .82em var(--mono)}
+#book .prose .sources {display:flex;flex-wrap:wrap;gap:10px 22px;font:15px/1.5 var(--sans);margin:28px 0}
+#book .key {display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;font:13px var(--sans);margin:12px 0}
+#book .key span {display:flex;align-items:center;gap:7px}
+#book .key i {display:inline-block;width:11px;height:11px}
+#book .decision-grid {display:grid;gap:4px;margin:22px auto 4px}
+#book .decision-grid>div {display:grid;grid-template-columns:115px 1fr;align-items:center;gap:12px}
+#book .decision-grid button {font:13px var(--sans);padding:6px}
+#book .decision-grid>div>div {display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
+#book .decision-grid i {height:30px;cursor:pointer}
+#book .decision-grid i:hover, #book .decision-grid i.selected {outline:2px solid var(--ink);outline-offset:1px}
+#book .bound {background:var(--green)}
+#book .match {background:var(--panel);border:1px solid var(--green)}
+#book .changed {background:repeating-linear-gradient(-45deg,var(--rust) 0 4px,#ffd7b8 4px 6px)}
+#book .metrics {display:flex;flex-wrap:wrap;gap:22px 10px;margin:26px 0;text-align:center}
+#book .metrics div {flex:1 1 20%}
+#book .metrics dt {color:var(--muted);font-size:14px}
+#book .metrics dd {margin:4px 0 0;font:500 clamp(17px,2vw,24px)/1.15 var(--mono);letter-spacing:-.055em;color:var(--green)}
+#book .pair-bars {display:grid;grid-template-columns:repeat(32,1fr);gap:3px;align-items:end;height:143px;margin:0 auto 16px;background:linear-gradient(var(--faint) 1px,transparent 1px) 0 0/100% 50%;border-bottom:1px solid var(--faint)}
+#book .pair-bars i:not(.changed) {background:var(--green)}
+#book .pair-bars i.selected {outline:2px solid var(--ink);outline-offset:2px}
+#book:not(.ready) :is(.pair-bars,.interactive-hint,.tiles,.tracks,.decision-grid) {display:none}
+@media(max-width:700px) {
+  #book .metrics div {flex-basis:40%}
+  #book .decision-grid>div {grid-template-columns:82px 1fr;gap:8px}
+  #book .decision-grid button {font-size:12px;padding:4px 1px}
+  #book .decision-grid>div>div {gap:1px}
+  #book .decision-grid i {height:32px}
+  #book .decision-grid i.selected {outline-offset:0}
+  #book .pair-bars {gap:2px}
+  #book .key {justify-content:flex-start}
+}
+
 </style>
 </head>
 <body>
+<div id="book">
+  <a class="book-skip" href="#reading">Skip navigation</a>
+  <header class="mast">
+    <a class="signature" href="#essay"><span class="glyph split" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>llm-mojo</a>
+    <nav aria-label="Website">
+      <a href="#essay" aria-current="page">Essay</a>
+      <a href="#experiments">Experiments</a>
+      <a href="#view=token&amp;stage=0&amp;component=tokenizer">Engine</a>
+      <a href="#evidence">Evidence</a>
+    </nav>
+    <a class="repo" href="https://github.com/attilio-castano/llm-mojo">GitHub ↗</a>
+  </header>
+  <noscript><p class="prose">This edition shows all the text and results. For the interactive figures and engine, enable JavaScript or read the <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/walkthrough.md">written walkthrough</a>.</p></noscript>
+  <main id="reading" tabindex="-1">
+    <article id="essay" class="reader" data-page="Essay">
+  <header class="title-block">
+    <p class="folio">An inference engine in Mojo <span>·</span> Apple Silicon</p>
+    <h1>The <em>twelfth</em> token</h1>
+    <p class="deck">How much can we change the way a language model runs without changing what it says?</p>
+  </header>
+
+  <figure class="spread opening" id="five">
+    <div class="prompt-ids" aria-label="The capital of France is, split into five input tokens">
+      <span>The<small>785</small></span><span>capital<small>6722</small></span><span>of<small>315</small></span><span>France<small>9625</small></span><span>is<small>374</small></span>
+    </div>
+    <svg class="fork" viewBox="0 0 800 44" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M400 0 C400 34 200 8 200 40"/><path d="M400 0 C400 34 600 8 600 40"/>
+      <circle cx="200" cy="40" r="3"/><circle cx="600" cy="40" r="3"/>
+    </svg>
+    <div class="twins">
+      <div class="strand">
+        <div class="legend"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Five together</div>
+        <p id="reply-a">Paris. It is the largest city in Europe and the <mark>third</mark> largest city in the world.</p>
+      </div>
+      <div class="strand">
+        <div class="legend"><span class="glyph split" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Four, then one</div>
+        <p id="reply-b">Paris. It is the largest city in Europe and the <mark>second</mark> largest city in the world.</p>
+      </div>
+    </div>
+    <div class="playback live">
+      <button id="replay" type="button">Replay</button>
+      <div class="scrub"><input id="cursor" type="range" min="1" max="32" value="18" aria-label="Generated tokens shown"><button id="jump" type="button" aria-label="Jump to token 12">12</button></div>
+      <output id="position" for="cursor">18 / 32</output>
+    </div>
+    <figcaption><b>Fig. 1</b> Two recorded replies. The twelfth token differs. The next twenty agree again. <a href="#recording">Inspect the runs ↗</a></figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>I gave a language model five tokens, the pieces of text it reads. Then I gave it the same five tokens again, this time sending the last one through the model on its own.</p>
+    <p>Same weights. Same GPU. The program always picked the highest score, without a random draw. Both city rankings were wrong. What surprised me was <em>when</em> they parted ways.</p>
+    <p>By then the machine had spent eleven steps doing apparently the same thing. Where could a difference have been hiding?</p>
+    <p>I built an inference engine in Mojo to understand how a trained model runs on the GPU in my MacBook. I wanted to know where the time goes, what the machine has to remember and which parts I could rearrange.</p>
+  </div>
+
+  <nav class="contents" aria-label="In this essay">
+    <a href="#sentence">One prediction</a><a href="#remember">Memory</a><a href="#lead">Arithmetic</a><a href="#faster">Speed</a><a href="#waiting">Two readers</a><a href="#paris">Back to Paris</a>
+  </nav>
+
+  <section id="sentence">
+    <div class="prose">
+      <h2>A machine that finishes sentences</h2>
+      <p>Start with a simple program. Read the text so far. Compute a score for every possible next token. Choose the winner, append it to the text, and start again.</p>
+      <p>For the model I used, Qwen2.5-0.5B-Instruct, the word “Paris” is token 12095. Getting that one integer takes almost half a billion learned parameters.</p>
+    </div>
+    <figure class="plate" id="one-pass">
+      <div class="pass">
+        <div><strong>The capital of France is<span id="context"></span></strong><small id="row-count">5 input tokens</small></div>
+        <div class="layers" aria-hidden="true"></div>
+        <div class="layers-label">24 layers <span>·</span> 896 numbers per token</div>
+        <div class="scoreline">151,936 scores</div>
+        <div><strong id="choice">Paris</strong><small id="choice-id">Token 12095</small></div>
+        <svg viewBox="0 0 44 216" preserveAspectRatio="none" aria-hidden="true"><path d="M0 209 H20 Q36 209 36 193 V23 Q36 7 20 7 H2 M10 1 L2 7 L10 13"/></svg>
+      </div>
+      <div class="controls live"><button id="reset-pass" type="button">Start over</button><button id="advance" type="button">Feed Paris back in →</button></div>
+      <figcaption><b>Fig. 2</b> Follow the first few choices of the five-together run. Each answer becomes part of the next question. <a href="#view=token&amp;component=model&amp;stage=2">Inside the model ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>Each of 24 layers transforms a row of 896 numbers for each token. In the attention part of a layer, a token can consult itself and everything to its left. It cannot consult anything to its right.</p>
+      <p>So when we append “Paris,” can anything about those first five rows change?</p>
+    </div>
+  </section>
+
+  <section id="remember">
+    <div class="prose">
+      <h2>What the machine remembers</h2>
+      <p>In the mathematical model, the answer is no. At each layer, every input an earlier token can use is still the same. We could run those rows again. Or we could keep just the parts that future tokens will need.</p>
+    </div>
+    <figure class="plate">
+      <div class="work-grid">
+        <div><h3>Read it all again</h3><div class="tiles" id="repeat-grid"></div><strong id="repeat-rows">35 rows</strong></div>
+        <div><h3>Keep the prefix</h3><div class="tiles" id="cache-grid"></div><strong id="cache-rows">9 rows</strong></div>
+      </div>
+      <div class="controls live"><label for="calls">Predictions</label><input id="calls" type="range" min="1" max="8" value="5"><output for="calls" id="call-count">5</output></div>
+      <figcaption><b>Fig. 3</b> Each line predicts one token. Solid squares are newly processed rows. Outlines are remembered positions that attention can still read. Five predictions require only four new inputs after the prompt.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Each layer saves a key and a value for every processed position. The key helps future tokens decide where to look. The value carries information they can use. Together these arrays form the <em>KV cache</em>.</p>
+      <p>In this model a single position costs 12 KiB. By 4,096 tokens that’s 48 MiB for one conversation. Now imagine eight people opening with the same long document.</p>
+      <a class="detour" href="#memory"><span>Experiment · Memory</span>How many times should we read the same document? →</a>
+      <p>There’s a catch. Keeping a number is easy. Would we get the same number if we computed it again?</p>
+    </div>
+  </section>
+
+  <section id="lead">
+    <div class="prose">
+      <h2>How much can a score move?</h2>
+      <p>Look at the word “is” in our prompt. In one recording it passed through the network alongside four other tokens. In the other it took the <a href="#dispatch">single-row path</a>. Even with the same configuration number, the engine chose different code for part of each layer.</p>
+      <p>Both paths have to add long lists of products. On a computer there’s only so much room to store each partial sum. Change which products get added first and rounding can change the result.</p>
+      <p>But a changed score might still win. Imagine the leader is ahead by 0.75. If every score moves by at most 0.25, the leader can lose a quarter point and the runner-up can gain a quarter. A quarter of a point still separates them.</p>
+    </div>
+    <figure class="plate" id="margin">
+      <div class="switch live" role="group" aria-label="Inspect one prediction" id="lead-options">
+        <button value="0" aria-pressed="true">1 · Paris</button><button value="4" aria-pressed="false">5 · the</button><button value="11" aria-pressed="false">12 · third</button>
+      </div>
+      <div class="intervals">
+        <div>Leader<div class="axis"><i id="leader"></i></div></div>
+        <div>Runner-up<div class="axis"><i></i></div></div>
+        <footer class="axis-scale" aria-hidden="true"><span style="--x:0%">−.25</span><span style="--x:20%">0</span><span style="--x:40%">.25</span><span style="--x:60%">.50</span><span style="--x:80%">.75</span><span style="--x:100%">1</span></footer>
+      </div>
+      <p class="result" id="lead-result" aria-live="polite">A lead of 0.75 leaves a gap of at least 0.25. Both chose “Paris.”</p>
+      <figcaption><b>Fig. 4</b> Three decisions from the five-together run compared with Hugging Face on the same history. The largest score difference was 0.25 each time. Bars show possible movement around the reference scores, relative to the runner-up. <a href="#bounds">Check all 192 decisions ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>Call the lead <i>m</i> and the largest score difference <i>ε</i>. If <i>m</i> is greater than <i>2ε</i>, no rival can catch the leader.</p>
+      <p>At token twelve the reference scores for “second” and “third” tied. The reference chose “second,” the lower ID. The five-together run chose “third.” We know where the words first differed. We haven’t isolated the first arithmetic operation responsible.</p>
+      <p>There’s one part of the computation we can rearrange much more freely. Once the scores are fixed, we can choose the best in each group, compare those winners and get the same answer, provided we cover every score and use the same tie rule.</p>
+      <a class="detour" href="#arithmetic"><span>Experiment · Arithmetic</span>Which changes can a proof rule out? →</a>
+    </div>
+  </section>
+
+  <section id="faster">
+    <div class="prose">
+      <h2>Where the time goes</h2>
+      <p>One way to speed up a reply is to leave the arithmetic alone and change how the computer gets its work. The CPU submits commands to the GPU. Each command has a cost, even when the operation itself is short.</p>
+      <p>At the end of a layer, for example, the engine copied 896 numbers into the next layer’s input. The next layer could just read them where they were. Exchanging ownership of two buffers removed a copy at each of 23 handoffs.</p>
+    </div>
+    <figure class="plate">
+      <div class="command-comparison" id="command-example"></div>
+      <div class="command-key key"><span><i class="norm"></i>Separate normalization</span><span><i class="copy"></i>Copy</span><span><i class="pick"></i>Winner selection</span><span><i></i>Other compute</span></div>
+      <figcaption><b>Fig. 5</b> One square per compute command, 314 before and 245 after. Combining operations and exchanging buffers removed 71 launches. Finding the winner on the GPU added two. In separate complete-token measurements with 1,024 cached tokens, latency fell from 11.01 to 8.37 ms. <a href="#costs">See the clocks ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>The optimized route preserved the tested scores and cache contents byte for byte. In another experiment, making the matrix projections themselves about 22% faster under the profiler barely changed the time to the next token at this context length.</p>
+      <a class="detour" href="#execution"><span>Experiment · Execution</span>When does a faster kernel make a faster reply? →</a>
+    </div>
+  </section>
+
+  <section id="waiting">
+    <div class="prose">
+      <h2>A second conversation arrives</h2>
+      <p>You’re reading a reply. Somebody else has 64 new prompt tokens waiting. If the GPU processes all 64 alongside your next token, you have to wait for that whole step to finish.</p>
+      <p>Here, finally, is a reason to do what we did to the word “is.” Split the other person’s prompt.</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="wait-options" role="group" aria-label="Process the 64 new tokens">
+        <button value="0" aria-pressed="true">All 64</button><button value="32" aria-pressed="false">32 + 32</button><button value="16" aria-pressed="false">4 × 16</button>
+      </div>
+      <div id="wait-tracks" class="tracks"></div>
+      <p class="result" id="wait-result" aria-live="polite">Your second token and their first became available together at 107.7 ms.</p>
+      <figcaption><b>Fig. 6</b> The first two streams in a recorded eight-request batch. All arrived together and shared 1,024 cached tokens. Each tick marks a token becoming available at the engine. <a href="#gaps">Read the timing method ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>With four smaller chunks your second token arrived at 74.0 ms. Their first arrived at 136.3 ms. Every reply in this comparison contained exactly the same tokens under all three schedules. The experience of waiting for them changed.</p>
+      <a class="detour" href="#scheduling"><span>Experiment · Scheduling</span>Can shorter interruptions make the 95th percentile worse? →</a>
+    </div>
+  </section>
+
+  <section id="paris">
+    <div class="prose">
+      <h2>Back to Paris</h2>
+      <p>How big a change can an engine hide? I kept the Mojo scheduler and ran a compiled model through MAX. In one test I replaced an operation in all 24 layers. Every one of the 151,936 scores in each tested row matched bit for bit.</p>
+      <p>In a separate MAX test, simply batching two conversations together changed 141,216 scores in one row compared with running it alone. The winning token stayed the same. <a href="#max">Compare the two tests ↗</a></p>
+      <p>Now try a smaller change. Return to the four-then-one prompt. In a later study I changed which four products each GPU lane adds together. This lets the GPU read adjacent values in one instruction. It also changes the order of the sum.</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="order-options" role="group" aria-label="Projection order">
+        <button value="0" aria-pressed="true">32 places apart</button><button value="1" aria-pressed="false">Adjacent</button>
+      </div>
+      <div class="indices" id="lane-indices">Lane 0 · 0 + 32 + 64 + 96</div>
+      <p class="continuation" id="ending">Paris. It is the largest city in <mark>Europe</mark> and the second largest city in the world.</p>
+      <figcaption><b>Fig. 7</b> The first eight tokens agree. At the ninth, “Europe” becomes “the.” With adjacent products the sentence continues “the world by population.” <a href="#reordered">Inspect the decision records ↗</a></figcaption>
+    </figure>
+    <div class="prose ending">
+      <p>Every remaining position in these two 32-token continuations differs. Yet each implementation agreed with the reference on <em>242 out of 244</em> decisions in the study.</p>
+      <p>How? Once the sentences part ways, the reference follows each implementation’s own history. It can agree with both about what to write next. They’re answering different questions.</p>
+      <p>A mathematical description leaves an extraordinary amount of freedom to the person building the machine.</p>
+      <p>Before using that freedom, ask what has to agree. The stored numbers? The next word? The rest of the sentence? The time somebody waits for it?</p>
+      <p class="coda">Each answer permits a different design.</p>
+      <aside>I came to systems programming from mathematics. I built llm-mojo on an Apple Silicon Mac to follow a computation from text down to the work of individual GPU threads. <a href="#view=start">Explore the implementation →</a></aside>
+    </div>
+  </section>
+</article>
+    <article class="reader directory" data-page="Experiments" id="experiments">
+  <header class="title-block">
+    <p class="folio">From one sum to eight requests</p>
+    <h1>Four <em>experiments</em></h1>
+    <p class="deck">Keep one thing fixed. Change the machine around it. Which results survive?</p>
+  </header>
+  <div class="prose">
+    <section id="arithmetic">
+      <p class="eyeline">01 · Arithmetic</p>
+      <h2>Does the same sum give the same answer?</h2>
+      <p>Repeat the same dot product in a different row. Check two rounded answers against the exact sum. Then start with fixed scores and ask which ways of picking a winner are equivalent.</p>
+      <p class="sources"><a href="#margin">Three winning margins</a><a href="#view=contract&amp;plan=reordered-repeated&amp;scenario=tie&amp;component=selection">Inspect a reduction</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/consistency.md">Read the study ↗</a></p>
+    </section>
+    <section id="execution">
+      <p class="eyeline">02 · Execution</p>
+      <h2>Does a faster kernel make a faster reply?</h2>
+      <p>Hold the next token fixed. Combine GPU commands or change the number of threads computing a projection. Only one change cleared the bar for a faster token in its screen.</p>
+      <p class="sources"><a href="#faster">Compare commands</a><a href="#view=faster&amp;case=rejected">Inspect a rejected change</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/projection-arrangements.md">Read the study ↗</a></p>
+    </section>
+    <section id="memory">
+      <p class="eyeline">03 · Memory</p>
+      <h2>How many times should we read the same document?</h2>
+      <p>Keep each reader’s words in order while moving their stored keys and values around in memory. Then share the first 1,024 positions across conversations.</p>
+      <p class="sources"><a href="#remember">Count the rows</a><a href="#view=token&amp;route=engine&amp;component=blocks&amp;chapter=serving">Inspect the block table</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/README.md">Read the study ↗</a></p>
+    </section>
+    <section id="scheduling">
+      <p class="eyeline">04 · Scheduling</p>
+      <h2>Can shorter interruptions make the 95th percentile worse?</h2>
+      <p>Keep the work and the replies fixed. Let an arriving prompt interrupt an active reader in smaller chunks. Look at both how long and how often that reader waits.</p>
+      <p class="sources"><a href="#waiting">Try three schedules</a><a href="#view=token&amp;route=engine&amp;component=engine&amp;chapter=serving">Step through a batch</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/active-prefill/README.md">Read the study ↗</a></p>
+    </section>
+    <aside><a href="#essay">Read the essay from the beginning ↑</a> · <a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/README.md">Browse the complete study index ↗</a></aside>
+  </div>
+</article>
+    <article class="reader dossier" data-page="Evidence" id="evidence">
+  <header class="title-block">
+    <p class="folio">Runs, methods and source code</p>
+    <h1>Read the <em>evidence</em></h1>
+    <p class="deck">The figures replay saved observations. The browser runs no model. Each comparison below belongs to a particular build and workload.</p>
+  </header>
+
+  <nav class="contents" aria-label="Evidence index">
+    <a href="#recording">Five tokens</a><a href="#dispatch">Two paths</a><a href="#bounds">192 choices</a>
+    <a href="#costs">Timing</a><a href="#gaps">Scheduling</a><a href="#max">MAX</a><a href="#reordered">Order of addition</a>
+  </nav>
+  <section id="recording">
+    <div class="prose">
+      <p class="eyeline">Fig. 1 · Free generation</p>
+      <h2>What changed between the two runs?</h2>
+      <p>One native executable, one checkpoint of Qwen2.5-0.5B-Instruct, one Apple M4 Pro GPU running Metal. The generation study fed the same plain text in one call or in chunks of at most four tokens. No chat template, temperature or random sampling. Each run generated 32 tokens, always feeding its own last choice back in.</p>
+      <p>The Paris prompt has IDs 785, 6722, 315, 9625 and 374. The two replies agree at positions 1–11 and 13–32. Only position 12 differs. After that point identical choices do <em>not</em> mean identical input histories. Neither city ranking is reliable.</p>
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/runtime.md#numerical-diagnosis">Study and reproduction</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/runtime-generations.csv">All six replies</a><a href="#five">Replay the comparison ↑</a></p>
+    </div>
+  </section>
+  <section id="dispatch">
+    <div class="prose">
+      <p class="eyeline">Figs. 2–4 · Source at the time of the recording</p>
+      <h2>What does “four, then one” change?</h2>
+      <p>For five rows together the last word travels through a multi-row prompt computation. For four plus one, that word comes through alone with four positions already cached. Even the same numeric configuration can call different code depending on the number of rows.</p>
+      <p>At revision <code>3834fd8</code>, configuration 0 selected MLP variant 7 for multiple rows and variant 0 for one. The MLP is the part of a decoder layer that transforms each position independently. The historical program used BF16 storage, FP32 accumulation and a host scan of the scores. A tie kept the smaller token ID.</p>
+      <p>That identifies a real difference in execution. Several things changed together. We have no trace attributing the twelfth choice to a single operation.</p>
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/3834fd8205d7d5cd606c362e397afc60e5ad9c7c/src/llm_mojo/generate_cli.mojo#L51-L92">Prompt loop</a><a href="https://github.com/attilio-castano/llm-mojo/blob/3834fd8205d7d5cd606c362e397afc60e5ad9c7c/src/llm_mojo/decoder_layer.mojo#L17-L38">Row dispatch</a><a href="https://github.com/attilio-castano/llm-mojo/blob/3834fd8205d7d5cd606c362e397afc60e5ad9c7c/src/llm_mojo/model.mojo#L236-L251">Winner scan</a><a href="#lead">Back to the essay ↑</a></p>
+    </div>
+  </section>
+  <section id="bounds">
+    <div class="prose">
+      <p class="eyeline">Fig. 4 · Matched histories</p>
+      <h2>191 winners agree. How many could we predict?</h2>
+      <p>For each generated token, give the reference exactly the text <em>as token IDs</em> that the native engine saw. Compare all 151,936 scores. Across six runs, no pair of score vectors was identical.</p>
+      <p>Let <i>m</i> be the reference lead over second place and <i>ε</i> the largest absolute difference between corresponding scores. In the worst case the leader loses <i>ε</i> and a rival gains <i>ε</i>. A strict lead of more than <i>2ε</i> guarantees the same winner. When that test fails, look at the actual choice.</p>
+    </div>
+    <figure class="plate" id="census">
+      <div class="key">
+        <span><i class="bound"></i>154 guaranteed by the bound</span>
+        <span><i class="match"></i>37 other matches</span>
+        <span><i class="changed"></i>1 changed</span>
+      </div>
+      <div id="decisions" class="decision-grid"></div>
+      <div class="controls live"><label for="decision-token">Position</label><input id="decision-token" type="range" min="1" max="32" value="12"><output id="decision-number" for="decision-token">12</output></div>
+      <div id="decision-detail" aria-live="polite">
+        <p class="result" id="decision-case">“The capital of France is” · Whole prompt · Token 12</p>
+        <dl class="metrics">
+          <div><dt>Lead <i>m</i></dt><dd id="decision-lead">0</dd></div>
+          <div><dt>2<i>ε</i></dt><dd id="decision-limit">0.5</dd></div>
+          <div><dt>Reference ID</dt><dd id="decision-ref">2086</dd></div>
+          <div><dt>Native ID</dt><dd id="decision-id">4843</dd></div>
+        </dl>
+        <p class="result" id="decision-status">Different winner. The reference scores tied.</p>
+      </div>
+      <figcaption>Each row is one generation. Each square is one prediction, starting with the last row of the prompt. <span class="interactive-hint">Select a square, or choose a row and move the slider.</span> This bound uses the error measured for that position. It says nothing about the next one.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>The reference used Hugging Face Transformers 4.43.1 with Torch 2.4.0, one CPU thread, BF16 stored boundaries and the study’s FP32 attention wrapper. The native diagnostic pass reproduced all 192 original choices. Comparing independently generated sequences instead, five of six native runs matched the reference all the way through.</p>
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/runtime-predictions.csv">Prediction records</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/runtime-history-diagnostics.json.gz">History diagnostics (.gz)</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/explorer/figures.py">How the counts are computed</a><a href="#margin">Back to the three leads ↑</a></p>
+    </div>
+  </section>
+  <section id="costs">
+    <div class="prose">
+      <p class="eyeline">Fig. 5 · Native Mojo on M4 Pro / Metal</p>
+      <h2>Which clock are we reading?</h2>
+      <p>A square is one compute command from the first profiled iteration after a 1,024-token prefix. The count repeats in all eight iterations. The sum of their GPU durations measures active work. The CPU can submit new commands while earlier commands run.</p>
+      <p>For the time to a token, use the separate unprofiled measurements. Each side of a pair has ten samples per block. Take the median in each arm, divide candidate by control within each block, then take the median of four ratios. The percentage reduction can differ from dividing two displayed times.</p>
+      <p>The two campaigns had different baselines. One combined residual addition with normalization, changed buffer ownership and moved winner selection to the GPU. The other changed how threads shared projections. Each candidate was compared with its own control.</p>
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/residual-norm.md">Fewer commands</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/projection-arrangements.md">Projection layouts</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/projection-scheduling.md">Advancing-context follow-up</a><a href="#faster">Back to the commands ↑</a></p>
+    </div>
+  </section>
+  <section id="gaps">
+    <div class="prose">
+      <p class="eyeline">Fig. 6 · Native serving on M4 Pro / Metal</p>
+      <h2>When did a token become available?</h2>
+      <p>All eight requests arrive together at the engine. Each has 1,024 initial tokens and a 64-token suffix, and produces 16 tokens. The full-reuse case has the initial 1,024 tokens cached for all eight. The scheduler can run part of another prompt alongside a decode step. Each token gets the time of the step that emitted it.</p>
+      <p>The ticks show one recorded block, number 0, from the 40-block cache study at <code>75dbfde</code>. Timing starts with the measured batch. It excludes the preceding cache setup, networking and rendering. The cache uses 32 positions per block. The model ran reference 27 with projection 8 and synchronous Metal.</p>
+      <p>Each run gives 8 × 15 gaps between consecutive tokens of the same reply. The first token has a separate waiting time. The 95th percentile uses linear interpolation on the 120 sorted gaps. Tables show medians of four per-run statistics. The study used paired ratios and a separate noise allowance to make decisions.</p>
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/active-prefill/README.md">Rules and full results</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/README.md">Prefix reuse study</a><a href="#waiting">Back to the two readers ↑</a></p>
+    </div>
+  </section>
+  <section id="max">
+    <div class="prose">
+      <p class="eyeline">Compiled MAX · Correctness fixtures</p>
+      <h2>Which comparison changed 141,216 scores?</h2>
+      <p><strong>Change the batch.</strong> In a resident two-sequence MAX test, the second conversation had 40 cached tokens and one new token. Running the follow-up together with another request left 10,720 of 151,936 scores identical to running it alone. The maximum difference was 0.28125. Both chose ID 73594. An independent stock MAX run with the <em>same batch</em> matched every score.</p>
+      <p><strong>Keep the batch fixed.</strong> In a separate replay with Mojo’s EngineCore and MAX 26.6.0, three compiled models ran the same schedule. The stock model, a graph replacement for all 24 MLPs and a custom Mojo activation inside those MLPs agreed on every FP32 logit across five tested rows, including a mixed step crossing a page boundary.</p>
+      <p>Here Mojo scheduled the work and assigned pages. MAX kept the cache resident on Metal. The host received logits for greedy selection. These are small correctness checks on M4 Pro. They establish no performance comparison.</p>
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/chat.md#two-sequences-in-one-resident-step">Together vs alone</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/chat.md#mojo-enginecore-with-compiled-max-models">Three compiled models</a><a href="#paris">Back to Paris ↑</a></p>
+    </div>
+  </section>
+  <section id="reordered">
+    <div class="prose">
+      <p class="eyeline">Fig. 7 · A later native projection study</p>
+      <h2>Did they answer the same question?</h2>
+      <p>Arrangement 5 assigned each lane four products spaced 32 apart. Arrangement 8 used four adjacent products. The ending of the essay decodes the recorded IDs for <code>history-1</code> in each arm. It uses the same five input tokens and four-row chunk limit as the opening. This is a separate experiment.</p>
+      <p>For each arrangement the study compared 57 fixed-case choices and 187 generation-history choices against the reference. The first arrangement matched 56 and 186. The second matched 57 and 185. Both totals are 242. The two sets of histories need not coincide.</p>
+      <p>We can also force both programs to consume exactly the same tokens after a 53-token prefix. On these 32 calls the winner changed once. Look at how little the number of unequal scores alone tells us about that decision.</p>
+    </div>
+    <figure class="plate">
+      <div class="pair-bars" id="fixed-bars"></div>
+      <div class="controls live"><label for="fixed-call">Decode call</label><input id="fixed-call" type="range" min="1" max="32" value="22"><output id="fixed-number" for="fixed-call">22</output></div>
+      <p class="result" id="fixed-result" aria-live="polite">At call 22, 134,752 scores differed and the winning ID changed from 11 to 269.</p>
+      <figcaption>Each column shows the fraction of 151,936 scores that changed in a fixed-input comparison. The single orange column marks the changed winner. These inputs are independent of the freely generated Paris replies.</figcaption>
+    </figure>
+    <div class="prose">
+      <p class="sources"><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/batch-reordered.md#model-level-diagnostics">Study</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/batch-reordered.json.gz">Diagnostic records (.gz)</a><a href="#paris">Read the ending ↑</a></p>
+      <aside>To audit or reproduce a figure, start with the <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/explorer/recordings.json">input manifest and checksums</a>, the <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/explorer/README.md">offline build</a> and the <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/experiments.md">measurement rules</a>. The <a href="#view=start">engine explorer</a> uses its own dated recordings and source excerpts.</aside>
+    </div>
+  </section>
+</article>
+  </main>
+  <footer class="colophon">
+    <a href="#essay">The twelfth token ↑</a>
+    <a href="#experiments">All experiments</a>
+    <a href="#view=start">Inside the engine</a>
+    <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/explorer/README.md">Build offline ↗</a>
+    <a href="https://github.com/attilio-castano/llm-mojo">GitHub ↗</a>
+  </footer>
+</div>
+
+<div id="engine-ui" hidden>
 <a class="skip" href="#main">Skip to the explorer</a>
 <aside class="sidebar" aria-label="Explorer navigation">
-  <a class="wordmark" href="#view=start"><span class="brand-mark" aria-hidden="true">m</span>llm-mojo</a>
-  <p class="descriptor">An inference engine, opened up.</p>
+  <a class="wordmark" href="#essay"><span class="brand-mark" aria-hidden="true">←</span>llm-mojo</a>
+  <nav class="return-links" aria-label="Return to the study"><a href="#essay">Essay</a><a href="#experiments">Experiments</a><a href="#evidence">Evidence</a></nav>
   <p class="nav-caption">Inside the engine</p>
   <nav class="navigation" aria-label="Guided views">
     <button type="button" data-view="start" aria-current="page"><span class="nav-index">00</span><span>Start here</span></button>
@@ -73,9 +646,9 @@
       <div class="start-questions"><article class="start-question"><h3>How does the engine work?</h3><p>Follow one conversation, then see how several requests share a GPU step. Inspect which component owns the work and the memory it uses.</p><button type="button" class="text-button" data-view="token">Follow a prompt ↗</button></article><article class="start-question"><h3>What makes a reply faster?</h3><p>A faster GPU operation may save little time in a complete reply. Compare an accepted optimization with a promising candidate that missed its measured goal.</p><button type="button" class="text-button" data-view="faster">Follow an optimization ↗</button></article><article class="start-question"><h3>How do we check a change?</h3><p>Independent numerical tests compare results. Measurements test speed. Compile-time checks reject particular invalid token-selection plans before execution.</p><button type="button" class="text-button" data-view="contract">Explore a small checked example ↗</button></article></div>
     </section>
     <section class="start-section" aria-labelledby="start-progress-title">
-      <div class="start-progress-head"><h2 id="start-progress-title">What works, and what comes next.</h2><time datetime="2026-10-16" class="eyebrow">As of October 16, 2026</time></div>
+      <div class="start-progress-head"><h2 id="start-progress-title">The recordings and later work.</h2></div>
       <article class="start-milestone"><span class="badge">Working chat</span><div><h3>A conversation runs locally on the Mac’s GPU.</h3><p>The native Mojo engine turns messages into token IDs, runs Qwen2.5-0.5B-Instruct, and streams the reply. Model weights and previously computed context stay loaded between turns.</p></div><button type="button" class="text-button" data-source="studies/model_generation/chat.md">Chat checks ↗</button></article>
-      <article class="start-milestone"><span class="badge">Serving core</span><div><h3>Several requests can share the computation.</h3><p>The core schedules requests, manages their stored context, handles cancellation, and can recompute under memory pressure. Its recorded walkthrough uses a reference execution path; a multi-request frontend and prefix caching remain future work.</p></div><button type="button" class="text-button" id="start-serving">See the serving core ↗</button></article>
+      <article class="start-milestone"><span class="badge">Serving core</span><div><h3>Several requests can share the computation.</h3><p>The core schedules requests, manages their stored context, handles cancellation, and can recompute under memory pressure. This walkthrough uses a reference execution path. Later work includes <a href="#memory">native prefix reuse</a> and <a href="#max">batched execution with compiled MAX models</a>.</p></div><button type="button" class="text-button" id="start-serving">See the serving core ↗</button></article>
       <article class="start-milestone"><span class="badge amber">Open research</span><div><h3>Can different schedules give exactly the same result?</h3><p>Processing the same prompt in different chunk sizes can change floating-point arithmetic. Exact agreement for the full model remains open. The small host compile-time example checks one selection step; it does not establish GPU or full-model correctness.</p></div><button type="button" class="text-button" data-source="docs/project.md">Goals and open questions ↗</button></article>
     </section>
     <aside class="start-next"><div><h2>Follow the work into the code.</h2><p>The detailed explorer connects architecture, recorded runs, performance decisions and correctness checks to source excerpts. You can inspect a component without installing Mojo or downloading model weights.</p></div><div class="start-actions"><button type="button" class="start-button primary" data-view="token">Open the explorer ↗</button></div></aside>
@@ -109,7 +682,7 @@
 <div class="inspector-backdrop" id="inspector-backdrop"></div>
 <dialog class="source-dialog" id="source-dialog" aria-labelledby="source-title"><div class="dialog-head"><div><h2 id="source-title"></h2><p id="source-location"></p></div><button type="button" id="close-source" aria-label="Close source excerpt">×</button></div><pre class="source-code" id="source-code"></pre><div class="dialog-footer"><a id="source-link" target="_blank" rel="noopener noreferrer">Full file at recorded revision ↗</a><span id="source-hash" class="mono"></span></div></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
-<noscript><p style="padding:25px">This explorer uses local JavaScript for navigation and playback. Read the <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/walkthrough.md">written walkthrough</a> instead.</p></noscript>
+</div>
 <!-- Pretext is vendored for local text measurement. License and notices:
 MIT License
 
@@ -345,7 +918,8 @@ const startSteps=[
  {title:'Scores become one next token.',body:'The model produces a score for each possible token. This engine chooses the highest-scoring one, with a fixed rule for ties. The tokenizer converts that selected ID back into bytes that can become visible text.',stage:2,component:'selection'},
  {title:'Each new piece reuses the processed context.',body:'The selected token becomes the input to the next model pass. The stored keys and values—the KV cache—let it use earlier context without recomputing that context. This repeated single-token pass is called decode.',stage:3,component:'kv'}
 ];
-const state={view:'start',route:'direct',component:'tokenizer',chapter:'conversation',stage:0,step:0,case:'accepted',plan:'sequential',scenario:'ordinary',trace:16,preview:START_TOKENS.length,explain:0};
+const defaults={view:'start',route:'direct',component:'tokenizer',chapter:'conversation',stage:0,step:0,case:'accepted',plan:'sequential',scenario:'ordinary',trace:16,preview:START_TOKENS.length,explain:0};
+const state={...defaults};
 let startReplyTimer=null;
 let inspectorReturnFocus=null,sourceReturnFocus=null,toastTimer=null;
 const components={
@@ -369,7 +943,7 @@ token:{kicker:'01 / Follow the computation',title:'Inside the inference engine.'
 faster:{kicker:'02 / Follow the investigation',title:'What makes one token faster?',description:'Change how work moves through the engine. Check the numbers, measure the complete token, and keep the results that miss the gate.'},
 contract:{kicker:'03 / Follow the correctness argument',title:'Check before execution.',description:'Can token selection be rearranged without changing its result? Inspect a small checked example, then follow the boundary of that claim.'}
 };
-function updateHash(){const p=new URLSearchParams();['view','route','component','chapter','stage','step','case','plan','scenario','trace'].forEach(k=>p.set(k,state[k]));if(state.view==='start'){p.set('preview',state.preview);p.set('explain',state.explain);}history.replaceState(null,'','#'+p.toString());}
+function updateHash(){const p=new URLSearchParams();['view','route','component','chapter','stage','step','case','plan','scenario','trace'].forEach(k=>p.set(k,state[k]));if(state.view==='start'){p.set('preview',state.preview);p.set('explain',state.explain);}history.replaceState(history.state,'','#'+p.toString());}
 function readHash(){const p=new URLSearchParams(location.hash.slice(1));const allowed={view:['start','token','faster','contract'],route:['direct','engine'],component:Object.keys(components),chapter:['conversation','serving'],case:['accepted','rejected'],plan:['sequential','balanced','reordered-repeated','missing-input'],scenario:['ordinary','tie','nonfinite']};if(!allowed.view.includes(p.get('view')))state.view='start';Object.keys(allowed).forEach(k=>{if(allowed[k].includes(p.get(k)))state[k]=p.get(k);});state.stage=Math.max(0,Math.min(5,Math.trunc(Number(p.get('stage')))||0));state.step=Math.max(0,Math.min((DATA.serving.steps||[]).length-1,Math.trunc(Number(p.get('step')))||0));state.trace=p.has('trace')?Math.max(0,Math.min(16,Math.trunc(Number(p.get('trace')))||0)):16;state.preview=p.has('preview')?Math.max(0,Math.min(START_TOKENS.length,Math.trunc(Number(p.get('preview')))||0)):START_TOKENS.length;state.explain=Math.max(0,Math.min(startSteps.length-1,Math.trunc(Number(p.get('explain')))||0));}
 function excerptText(count){return new TextDecoder().decode(new Uint8Array(START_TOKENS.slice(0,count).flatMap(token=>token.bytes)),{stream:true});}
 function renderStart(){
@@ -400,7 +974,7 @@ function playReply(){
 function openView(view){
  stopReply();closeInspector();state.view=view;render();
  const heading=view==='start'?$('start-title'):$('page-title');
- heading.tabIndex=-1;heading.focus({preventScroll:true});document.querySelector('main').scrollIntoView({block:'start'});
+ heading.tabIndex=-1;heading.focus({preventScroll:true});$('main').scrollIntoView({block:'start'});
 }
 function inspectStartStep(){
  const step=startSteps[state.explain];state.route='direct';state.chapter='conversation';state.stage=step.stage;state.component=step.component;openView('token');
@@ -468,7 +1042,7 @@ function render(){
 }
 function showSource(path){const s=(DATA.sources||{})[path];if(!s){showToast('Source snapshot unavailable for '+path);return;}sourceReturnFocus=document.activeElement;$('source-title').textContent=path;$('source-location').textContent='Snapshot '+String(s.revision||DATA.meta.revision).slice(0,12)+' · lines '+(s.startLine||1)+'–'+(s.endLine||'');const excerpt=s.excerpt||s.text||'';$('source-code').textContent=Array.isArray(excerpt)?excerpt.join('\n'):excerpt;$('source-link').href=s.url||'https://github.com/attilio-castano/llm-mojo/blob/'+s.revision+'/'+path;$('source-link').textContent='Full file at source revision ↗';$('source-hash').textContent='SHA-256 '+String(s.sha256||'').slice(0,12);$('source-dialog').showModal();}
 function showToast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true;},2600);}
-function handleClick(event){const button=event.target.closest('button');if(!button)return;const d=button.dataset;if(d.source){showSource(d.source);return;}if(d.view){if(state.view==='start'&&d.view==='token'){state.route='direct';state.chapter='conversation';state.stage=0;state.component='tokenizer';}openView(d.view);return;}if(d.explain!=null){state.explain=Number(d.explain);renderStart();updateHash();return;}if(d.route){state.route=d.route;if(state.view==='token'){state.chapter=d.route==='engine'?'serving':'conversation';}render();return;}if(d.component){state.component=d.component;renderInspector(true);updateHash();return;}if(d.chapter){state.chapter=d.chapter;state.route=d.chapter==='serving'?'engine':'direct';render();return;}if(d.stage!=null){state.stage=Number(d.stage);render();return;}if(d.case){state.case=d.case;render();return;}if(d.plan){state.plan=d.plan;state.trace=16;render();return;}if(d.trace!=null){state.trace=Number(d.trace);render();return;}if(d.scenario){state.scenario=d.scenario;render();return;}if(d.action){const a=d.action;if(a==='restart-token')state.stage=0;if(a==='previous-token')state.stage=Math.max(0,state.stage-1);if(a==='next-token')state.stage=Math.min(5,state.stage+1);if(a==='previous-step')state.step=Math.max(0,state.step-1);if(a==='next-step')state.step=Math.min(DATA.serving.steps.length-1,state.step+1);render();}}
+function handleClick(event){if(!$('engine-ui').contains(event.target))return;const button=event.target.closest('button');if(!button)return;const d=button.dataset;if(d.source){showSource(d.source);return;}if(d.view){if(state.view==='start'&&d.view==='token'){state.route='direct';state.chapter='conversation';state.stage=0;state.component='tokenizer';}openView(d.view);return;}if(d.explain!=null){state.explain=Number(d.explain);renderStart();updateHash();return;}if(d.route){state.route=d.route;if(state.view==='token'){state.chapter=d.route==='engine'?'serving':'conversation';}render();return;}if(d.component){state.component=d.component;renderInspector(true);updateHash();return;}if(d.chapter){state.chapter=d.chapter;state.route=d.chapter==='serving'?'engine':'direct';render();return;}if(d.stage!=null){state.stage=Number(d.stage);render();return;}if(d.case){state.case=d.case;render();return;}if(d.plan){state.plan=d.plan;state.trace=16;render();return;}if(d.trace!=null){state.trace=Number(d.trace);render();return;}if(d.scenario){state.scenario=d.scenario;render();return;}if(d.action){const a=d.action;if(a==='restart-token')state.stage=0;if(a==='previous-token')state.stage=Math.max(0,state.stage-1);if(a==='next-token')state.stage=Math.min(5,state.stage+1);if(a==='previous-step')state.step=Math.max(0,state.step-1);if(a==='next-step')state.step=Math.min(DATA.serving.steps.length-1,state.step+1);render();}}
 document.addEventListener('click',handleClick);
 document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();const main=$('main');main.tabIndex=-1;main.focus();main.scrollIntoView({block:'start'});});
 document.addEventListener('input',event=>{if(event.target.id==='reply-range'){stopReply();state.preview=Number(event.target.value);renderStart();updateHash();}if(event.target.id==='serving-range'){state.step=Number(event.target.value);renderToken();updateHash();}});
@@ -482,7 +1056,6 @@ $('inspector-backdrop').addEventListener('click',closeInspector);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('source-dialog').open)closeInspector();if(event.key==='Tab'&&$('inspector').classList.contains('mobile-open')&&!$('source-dialog').open){const items=Array.from($('inspector').querySelectorAll('button,a,[tabindex]')).filter(n=>!n.disabled);const first=items[0],last=items[items.length-1];if(event.shiftKey&&(document.activeElement===first||document.activeElement===$('inspector'))){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
 $('share').addEventListener('click',async()=>{updateHash();try{await navigator.clipboard.writeText(location.href);showToast('Link copied to this exact view.');}catch(e){showToast('Copy the address bar to share this view.');}});
 matchMedia('(max-width:1000px)').addEventListener('change',event=>{if(!event.matches)closeInspector();});
-window.addEventListener('hashchange',()=>{stopReply();closeInspector();readHash();render();});
 let measureTimer;
 function measureText(){clearTimeout(measureTimer);measureTimer=setTimeout(async()=>{if(!globalThis.Pretext)return;await document.fonts.ready;document.querySelectorAll('[data-pretext]').forEach(el=>{if(!el.getClientRects().length)return;const style=getComputedStyle(el);const handle=Pretext.prepare(el.textContent,style.font);const result=Pretext.layout(handle,el.clientWidth,parseFloat(style.lineHeight));el.style.minHeight=Math.ceil(result.height)+'px';});},30);}
 window.addEventListener('pretext-ready',measureText);new ResizeObserver(drawConnections).observe(document.querySelector('.map-flow'));const titleObserver=new ResizeObserver(measureText);titleObserver.observe($('page-title'));titleObserver.observe($('start-title'));
@@ -494,7 +1067,253 @@ $('inspect-start-step').addEventListener('click',inspectStartStep);
 $('start-serving').addEventListener('click',()=>{state.route='engine';state.chapter='serving';state.component='engine';state.step=0;openView('token');$('guide').scrollIntoView({block:'start'});});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopReply();if(state.view==='start')renderStart();}});
 $('header-revision').textContent='SOURCE '+String(DATA.meta.revision||'').slice(0,7);
-readHash();render();
+// Static HTML remains readable with scripts disabled. Hashes select the reading
+// pages or hand off to the historical explorer's parameterized views.
+(() => {
+  const book = $('book');
+  const F = DATA.figures;
+  const paris = F.paris;
+  const number = value => value.toLocaleString('en-US');
+  function choose(id, initial, show) {
+    const buttons = Array.from($(id).querySelectorAll('button'));
+    function select(value) {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(+b.value === value));
+      show(value);
+    }
+    for (const b of buttons) b.addEventListener('click', () => select(+b.value));
+    select(initial);
+  }
+  function slide(id, update) {
+    const input = $(id);
+    input.addEventListener('input', () => update(+input.value));
+    update(+input.value);
+  }
+  function phrase(element, tokens, stop, focus, accent = false) {
+    const target = $(element);
+    target.replaceChildren();
+    for (const [i, text] of tokens.slice(0, stop).entries()) {
+      if (i !== focus) target.append(text);
+      else {
+        const mark = document.createElement('mark');
+        mark.textContent = text.trimStart();
+        if (accent) mark.className = 'accent';
+        target.append(' ', mark);
+      }
+    }
+  }
+
+  let timer;
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+    $('replay').textContent = 'Replay';
+  }
+  function showReply(n) {
+    $('cursor').value = n;
+    $('position').value = n + ' / 32';
+    phrase('reply-a', paris.replies[0], n, 11);
+    phrase('reply-b', paris.replies[1], n, 11);
+  }
+  slide('cursor', n => { pause(); showReply(n); });
+  $('replay').onclick = () => {
+    if (timer) return pause();
+    $('replay').textContent = 'Pause';
+    let n = 1;
+    showReply(n);
+    timer = setInterval(() => {
+      showReply(++n);
+      if (n === 32) pause();
+    }, 330);
+  };
+  $('jump').onclick = () => { pause(); showReply(12); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  function feed(n) {
+    const text = paris.replies[0];
+    $('context').textContent = text.slice(0, n).join('');
+    $('row-count').textContent = (5 + n) + ' tokens in context';
+    $('choice').textContent = text[n];
+    $('choice-id').textContent = 'Token ' + paris.decisions[0][n].id;
+    $('advance').textContent = 'Feed “' + text[n].trim() + '” back in →';
+    $('advance').disabled = n === 11;
+    $('reset-pass').disabled = n === 0;
+    $('advance').onclick = () => feed(n + 1);
+  }
+  feed(0);
+  $('reset-pass').onclick = () => feed(0);
+  slide('calls', n => {
+    $('call-count').value = n;
+    let all = '', saved = '';
+    for (let i = 0; i < n; ++i) {
+      for (let j = 0; j < 12; ++j) {
+        const active = j < i + 5;
+        all += `<i class="${active ? 'new' : ''}"></i>`;
+        saved += `<i class="${!active ? '' : i && j < i + 4 ? 'saved' : 'new'}"></i>`;
+      }
+    }
+    $('repeat-grid').innerHTML = all;
+    $('cache-grid').innerHTML = saved;
+    $('repeat-rows').textContent = (5 * n + n * (n - 1) / 2) + ' rows';
+    $('cache-rows').textContent = (4 + n) + ' rows';
+  });
+  choose('lead-options', 0, i => {
+    const {margin, error} = paris.decisions[0][i];
+    $('leader').style.left = (100 * margin / 1.25) + '%';
+    const slack = margin - 2 * error;
+    $('lead-result').textContent = slack > 0
+      ? `A lead of ${margin} leaves a gap of at least ${slack}. Both chose “Paris.”`
+      : slack === 0 ? 'A lead of 0.50 allows a tie. The bound is silent. Both chose “the.”'
+        : 'The reference had a tie and chose “second.” The native run chose “third.”';
+  });
+
+  function commands(trace, label) {
+    const squares = trace.stages.map(name => {
+      const kind = name.includes('copy') ? 'copy' : name.startsWith('argmax') ? 'pick'
+        : name.endsWith(' RMSNorm') ? 'norm' : '';
+      return `<i class="${kind}" title="${escapeHTML(name)}"></i>`;
+    }).join('');
+    return `<div class="command-row"><span>${label}</span><div aria-hidden="true">${squares}</div><b>${trace.commands}</b></div>`;
+  }
+  $('command-example').innerHTML = commands(F.profile.fusion[0], 'Before') + commands(F.profile.fusion[3], 'After');
+
+  function tracks(id, series, labels, end) {
+    $(id).innerHTML = series.map((times, i) => {
+      const ticks = times.filter(t => t <= end).map((t, j) =>
+        `<i style="left:${100 * t / end}%" title="Token ${j+1} · ${t.toFixed(1)} ms"></i>`).join('');
+      return `<div><span>${labels[i]}</span><div class="line">${ticks}</div></div>`;
+    }).join('') + `<div><span></span><div class="ticks"><span>0</span><span>${end/2}</span><span>${end} ms</span></div></div>`;
+  }
+  choose('wait-options', 0, cap => {
+    const times = F.schedule[8][cap].timing;
+    tracks('wait-tracks', times.slice(0, 2), ['You', 'Them'], 200);
+    const a = times[0][1].toFixed(1), b = times[1][0].toFixed(1);
+    $('wait-result').textContent = cap
+      ? `Your second token arrived at ${a} ms. Their first arrived at ${b} ms.`
+      : `Your second token and their first became available together at ${a} ms.`;
+  });
+  choose('order-options', 0, i => {
+    $('lane-indices').textContent = 'Lane 0 · Product indices ' + (i ? '0, 1, 2, 3' : '0, 32, 64, 96');
+    phrase('ending', F.order.replies[i], i ? 19 : 18, 8, Boolean(i));
+  });
+
+  function outcome(row) {
+    if (row.margin > 2 * row.error) return 'bound';
+    return row.id === row.reference ? 'match' : 'changed';
+  }
+  let selectedRow = 0;
+  const censusRows = paris.decisions.map((series, r) => {
+    const group = document.createElement('div');
+    const prompt = ['France', 'Bicycle', 'Coffee'][Math.floor(r/2)];
+    const label = prompt + (r % 2 ? ' · ≤4' : ' · All');
+    const pick = document.createElement('button');
+    pick.textContent = label;
+    pick.setAttribute('aria-label', prompt + (r % 2 ? ', chunks of up to four' : ', whole prompt'));
+    group.append(pick);
+    const strip = document.createElement('div');
+    strip.setAttribute('aria-hidden', 'true');
+    for (const [i, row] of series.entries()) {
+      const cell = document.createElement('i');
+      cell.className = outcome(row);
+      cell.title = `${label} · ${i+1} · ${cell.className}`;
+      // Every square is also reachable via the labelled row buttons and slider.
+      cell.onclick = () => inspect(r, i+1);
+      strip.append(cell);
+    }
+    group.append(strip);
+    pick.onclick = () => inspect(r, +$('decision-token').value);
+    $('decisions').append(group);
+    return {pick, strip};
+  });
+  function inspect(r, position) {
+    selectedRow = r;
+    $('decision-token').value = position;
+    $('decision-number').value = position;
+    const row = paris.decisions[r][position - 1];
+    censusRows.forEach(({pick, strip}, i) => {
+      pick.setAttribute('aria-pressed', String(r === i));
+      Array.from(strip.children).forEach((el, j) => el.classList.toggle('selected', r === i && j === position - 1));
+    });
+    const mode = r % 2 ? 'Up to four per call' : 'Whole prompt';
+    $('decision-case').textContent = `“${paris.prompts[Math.floor(r/2)]}” · ${mode} · Token ${position}`;
+    $('decision-lead').textContent = row.margin;
+    $('decision-limit').textContent = 2 * row.error;
+    $('decision-ref').textContent = row.reference;
+    $('decision-id').textContent = row.id;
+    $('decision-status').textContent = {
+      bound: 'Same winner. Even the worst permitted movement leaves a positive lead.',
+      match: 'Same winner in this run. The bound alone cannot guarantee it.',
+      changed: 'Different winner. The reference scores tied. ID 2086 is “second” and 4843 is “third.”',
+    }[outcome(row)];
+  }
+  slide('decision-token', n => inspect(selectedRow, n));
+  $('fixed-bars').innerHTML = F.order.fixed.map(x =>
+    `<i style="height:${x.differing/151936*100}%" class="${x.before === x.after ? '' : 'changed'}" title="Call ${x.call} · ${number(x.differing)} scores"></i>`
+  ).join('');
+  slide('fixed-call', n => {
+    $('fixed-number').value = n;
+    const {differing, before, after} = F.order.fixed[n - 1];
+    for (const [i, bar] of Array.from($('fixed-bars').children).entries()) bar.classList.toggle('selected', i === n - 1);
+    const winner = before === after ? `both chose ID ${before}` : `the winning ID changed from ${before} to ${after}`;
+    $('fixed-result').textContent = `At call ${n}, ${number(differing)} scores differed and ${winner}.`;
+  });
+
+  // Preserve the line a reader left when returning from another chapter.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (link.hash === '#reading' || link.hash === '#main') {
+      event.preventDefault();
+      const main = document.querySelector(link.hash);
+      main.tabIndex = -1;
+      main.focus({preventScroll:true});
+      main.scrollIntoView();
+      return;
+    }
+    history.replaceState({top: window.scrollY}, '', location.href);
+  });
+  function position(target, scrollTarget) {
+    if (location.hash) {
+      target.tabIndex = -1;
+      target.focus({preventScroll: true});
+    }
+    if (history.state?.top != null) window.scrollTo(0, history.state.top);
+    else if (scrollTarget) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  function navigate() {
+    pause();
+    stopReply();
+    closeInspector();
+    const hash = location.hash.slice(1);
+    const engine = new URLSearchParams(hash).has('view');
+    book.hidden = engine;
+    $('engine-ui').hidden = !engine;
+    if (engine) {
+      document.title = 'Inside the engine · llm-mojo';
+      Object.assign(state, defaults);
+      readHash();
+      render();
+      const guide = ['faster','contract'].includes(state.view) || state.chapter === 'serving';
+      position(guide ? $('guide') : $('main'), guide);
+      return;
+    }
+    const target = document.getElementById(hash);
+    const page = target?.closest('[data-page]') || $('essay');
+    for (const item of book.querySelectorAll('[data-page]')) item.hidden = item !== page;
+    for (const a of book.querySelectorAll('.mast nav a')) {
+      if (a.hash === '#' + (page.dataset.parent || page.id)) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    }
+    document.title = (page === $('essay') ? 'The twelfth token' : page.dataset.page) + ' · llm-mojo';
+    const anchor = target && target !== page && page.contains(target);
+    position(anchor ? target : $('reading'), anchor);
+  }
+  book.classList.add('ready');
+  window.addEventListener('hashchange', navigate);
+  navigate();
+})();
+
 </script>
 </body>
 </html>

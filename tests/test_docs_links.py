@@ -64,6 +64,18 @@ class DocumentationLinkTests(unittest.TestCase):
         self.assertGreater(checked, 500)
         self.assertEqual(broken, [])
 
+    def test_website_links_to_the_repository(self):
+        html = (ROOT / 'docs/explorer/index.html').read_text()
+        repo = 'https://github.com/attilio-castano/llm-mojo/blob/main/'
+        paths = re.findall(r'href="' + re.escape(repo) + r'([^"]+)"', html)
+        self.assertGreater(len(paths), 12)
+        for path in paths:
+            location, _, anchor = path.partition('#')
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / location).is_file())
+                if anchor:
+                    self.assertIn(anchor, anchors(ROOT / location))
+
     def test_every_page_is_reachable_from_the_readme(self):
         reached, queue = set(), [ROOT / 'README.md']
         while queue:

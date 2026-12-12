@@ -18,7 +18,7 @@ import re
 import statistics
 import sys
 
-if __name__ == "__main__":
+if __name__ == "__main__" and not __package__:
     import figures
 else:
     from docs.explorer import figures
@@ -501,6 +501,22 @@ def render(root=ROOT):
     template = (root / DIRECTORY / 'explorer.template.html').read_text()
     require(template.count(MARKER) == 1, 'template must contain exactly one data marker')
     manifest = load_manifest(root)
+    def include(text, marker, filename):
+        require(text.count(marker) == 1, f'expected exactly one {marker} marker')
+        return text.replace(marker, (root / DIRECTORY / filename).read_text().strip())
+
+    reader = (root / DIRECTORY / 'reader.html').read_text()
+    for name in ('essay', 'experiments', 'evidence'):
+        reader = include(reader, f'__{name.upper()}__', name + '.html')
+    reader = reader.replace('__STUDIES__', '__REPO__/blob/main/studies/model_generation')
+    reader = reader.replace('__REPO__', manifest['repository'])
+    script = (root / DIRECTORY / 'reader.js').read_text()
+    script = include(script, '__EVIDENCE_SCRIPT__', 'evidence.js')
+    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'evidence'))
+    for marker, content in [('__READER__', reader), ('__READER_SCRIPT__', script),
+                            ('__READER_STYLE__', style)]:
+        require(template.count(marker) == 1, f'expected exactly one {marker} marker')
+        template = template.replace(marker, content)
     vendor = manifest['vendor']
     source = (root / vendor['sourcePath']).read_bytes()
     license_text = (root / vendor['licensePath']).read_bytes()

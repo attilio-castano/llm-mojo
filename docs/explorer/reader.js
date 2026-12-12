@@ -1,0 +1,187 @@
+// Static HTML remains readable with scripts disabled. Hashes select the reading
+// pages or hand off to the historical explorer's parameterized views.
+(() => {
+  const book = $('book');
+  const F = DATA.figures;
+  const paris = F.paris;
+  const number = value => value.toLocaleString('en-US');
+  function choose(id, initial, show) {
+    const buttons = Array.from($(id).querySelectorAll('button'));
+    function select(value) {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(+b.value === value));
+      show(value);
+    }
+    for (const b of buttons) b.addEventListener('click', () => select(+b.value));
+    select(initial);
+  }
+  function slide(id, update) {
+    const input = $(id);
+    input.addEventListener('input', () => update(+input.value));
+    update(+input.value);
+  }
+  function phrase(element, tokens, stop, focus, accent = false) {
+    const target = $(element);
+    target.replaceChildren();
+    for (const [i, text] of tokens.slice(0, stop).entries()) {
+      if (i !== focus) target.append(text);
+      else {
+        const mark = document.createElement('mark');
+        mark.textContent = text.trimStart();
+        if (accent) mark.className = 'accent';
+        target.append(' ', mark);
+      }
+    }
+  }
+
+  let timer;
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+    $('replay').textContent = 'Replay';
+  }
+  function showReply(n) {
+    $('cursor').value = n;
+    $('position').value = n + ' / 32';
+    phrase('reply-a', paris.replies[0], n, 11);
+    phrase('reply-b', paris.replies[1], n, 11);
+  }
+  slide('cursor', n => { pause(); showReply(n); });
+  $('replay').onclick = () => {
+    if (timer) return pause();
+    $('replay').textContent = 'Pause';
+    let n = 1;
+    showReply(n);
+    timer = setInterval(() => {
+      showReply(++n);
+      if (n === 32) pause();
+    }, 330);
+  };
+  $('jump').onclick = () => { pause(); showReply(12); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  function feed(n) {
+    const text = paris.replies[0];
+    $('context').textContent = text.slice(0, n).join('');
+    $('row-count').textContent = (5 + n) + ' tokens in context';
+    $('choice').textContent = text[n];
+    $('choice-id').textContent = 'Token ' + paris.decisions[0][n].id;
+    $('advance').textContent = 'Feed “' + text[n].trim() + '” back in →';
+    $('advance').disabled = n === 11;
+    $('reset-pass').disabled = n === 0;
+    $('advance').onclick = () => feed(n + 1);
+  }
+  feed(0);
+  $('reset-pass').onclick = () => feed(0);
+  slide('calls', n => {
+    $('call-count').value = n;
+    let all = '', saved = '';
+    for (let i = 0; i < n; ++i) {
+      for (let j = 0; j < 12; ++j) {
+        const active = j < i + 5;
+        all += `<i class="${active ? 'new' : ''}"></i>`;
+        saved += `<i class="${!active ? '' : i && j < i + 4 ? 'saved' : 'new'}"></i>`;
+      }
+    }
+    $('repeat-grid').innerHTML = all;
+    $('cache-grid').innerHTML = saved;
+    $('repeat-rows').textContent = (5 * n + n * (n - 1) / 2) + ' rows';
+    $('cache-rows').textContent = (4 + n) + ' rows';
+  });
+  choose('lead-options', 0, i => {
+    const {margin, error} = paris.decisions[0][i];
+    $('leader').style.left = (100 * margin / 1.25) + '%';
+    const slack = margin - 2 * error;
+    $('lead-result').textContent = slack > 0
+      ? `A lead of ${margin} leaves a gap of at least ${slack}. Both chose “Paris.”`
+      : slack === 0 ? 'A lead of 0.50 allows a tie. The bound is silent. Both chose “the.”'
+        : 'The reference had a tie and chose “second.” The native run chose “third.”';
+  });
+
+  function commands(trace, label) {
+    const squares = trace.stages.map(name => {
+      const kind = name.includes('copy') ? 'copy' : name.startsWith('argmax') ? 'pick'
+        : name.endsWith(' RMSNorm') ? 'norm' : '';
+      return `<i class="${kind}" title="${escapeHTML(name)}"></i>`;
+    }).join('');
+    return `<div class="command-row"><span>${label}</span><div aria-hidden="true">${squares}</div><b>${trace.commands}</b></div>`;
+  }
+  $('command-example').innerHTML = commands(F.profile.fusion[0], 'Before') + commands(F.profile.fusion[3], 'After');
+
+  function tracks(id, series, labels, end) {
+    $(id).innerHTML = series.map((times, i) => {
+      const ticks = times.filter(t => t <= end).map((t, j) =>
+        `<i style="left:${100 * t / end}%" title="Token ${j+1} · ${t.toFixed(1)} ms"></i>`).join('');
+      return `<div><span>${labels[i]}</span><div class="line">${ticks}</div></div>`;
+    }).join('') + `<div><span></span><div class="ticks"><span>0</span><span>${end/2}</span><span>${end} ms</span></div></div>`;
+  }
+  choose('wait-options', 0, cap => {
+    const times = F.schedule[8][cap].timing;
+    tracks('wait-tracks', times.slice(0, 2), ['You', 'Them'], 200);
+    const a = times[0][1].toFixed(1), b = times[1][0].toFixed(1);
+    $('wait-result').textContent = cap
+      ? `Your second token arrived at ${a} ms. Their first arrived at ${b} ms.`
+      : `Your second token and their first became available together at ${a} ms.`;
+  });
+  choose('order-options', 0, i => {
+    $('lane-indices').textContent = 'Lane 0 · Product indices ' + (i ? '0, 1, 2, 3' : '0, 32, 64, 96');
+    phrase('ending', F.order.replies[i], i ? 19 : 18, 8, Boolean(i));
+  });
+
+  __EVIDENCE_SCRIPT__
+
+  // Preserve the line a reader left when returning from another chapter.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (link.hash === '#reading' || link.hash === '#main') {
+      event.preventDefault();
+      const main = document.querySelector(link.hash);
+      main.tabIndex = -1;
+      main.focus({preventScroll:true});
+      main.scrollIntoView();
+      return;
+    }
+    history.replaceState({top: window.scrollY}, '', location.href);
+  });
+  function position(target, scrollTarget) {
+    if (location.hash) {
+      target.tabIndex = -1;
+      target.focus({preventScroll: true});
+    }
+    if (history.state?.top != null) window.scrollTo(0, history.state.top);
+    else if (scrollTarget) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  function navigate() {
+    pause();
+    stopReply();
+    closeInspector();
+    const hash = location.hash.slice(1);
+    const engine = new URLSearchParams(hash).has('view');
+    book.hidden = engine;
+    $('engine-ui').hidden = !engine;
+    if (engine) {
+      document.title = 'Inside the engine · llm-mojo';
+      Object.assign(state, defaults);
+      readHash();
+      render();
+      const guide = ['faster','contract'].includes(state.view) || state.chapter === 'serving';
+      position(guide ? $('guide') : $('main'), guide);
+      return;
+    }
+    const target = document.getElementById(hash);
+    const page = target?.closest('[data-page]') || $('essay');
+    for (const item of book.querySelectorAll('[data-page]')) item.hidden = item !== page;
+    for (const a of book.querySelectorAll('.mast nav a')) {
+      if (a.hash === '#' + (page.dataset.parent || page.id)) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    }
+    document.title = (page === $('essay') ? 'The twelfth token' : page.dataset.page) + ' · llm-mojo';
+    const anchor = target && target !== page && page.contains(target);
+    position(anchor ? target : $('reading'), anchor);
+  }
+  book.classList.add('ready');
+  window.addEventListener('hashchange', navigate);
+  navigate();
+})();

@@ -1,0 +1,113 @@
+/* Optional Playwright check. The page itself and its build have no Node dependency. */
+const assert = require("node:assert/strict");
+const {pathToFileURL} = require("node:url");
+const {join} = require("node:path");
+const {chromium} = require("playwright");
+
+const pageURL = pathToFileURL(join(__dirname, "index.html")).href;
+
+async function check(browser) {
+  const errors = [];
+  const page = await browser.newPage({reducedMotion:"reduce", offline:true});
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => {
+    if (/^https?:/.test(request.url())) errors.push(request.url());
+  });
+  const visible = selector => page.locator(selector).waitFor({state:"visible"});
+  const read = selector => page.locator(selector).textContent();
+  const click = selector => page.locator(selector).click();
+  async function move(selector, n) {
+    await page.locator(selector).evaluate((el, value) => {
+      el.value = value;
+      el.dispatchEvent(new Event("input", {bubbles:true}));
+    }, n);
+  }
+  async function visit(hash, selector) {
+    await page.goto(pageURL + "#" + hash);
+    await visible(selector);
+  }
+
+  await page.goto(pageURL);
+  await visible("#book.ready #essay");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").getAttribute("href"), "#reading");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(":focus").getAttribute("id"), "reading");
+  assert.match(await read("#reply-a mark"), /third/);
+  assert.match(await read("#reply-b mark"), /second/);
+  await click("#replay");
+  await visible("#reply-a mark");
+  await click("#jump");
+  assert.equal(await read("#position"), "12 / 32");
+  await move("#cursor", 11);
+  assert.equal(await read("#reply-a"), await read("#reply-b"));
+  await move("#cursor", 32);
+  assert.equal((await read("#reply-a")).replace("third", "second"), await read("#reply-b"));
+  await click("#advance");
+  assert.equal(await read("#choice"), ".");
+  await move("#calls", 8);
+  assert.equal(await read("#repeat-rows"), "68 rows");
+  assert.equal(await read("#cache-rows"), "12 rows");
+  await click("#lead-options [value='4']");
+  assert.match(await read("#lead-result"), /tie/);
+  await click("#lead-options [value='11']");
+  assert.match(await read("#lead-result"), /third/);
+  const before = await page.evaluate(() => scrollY);
+  await click("#margin a");
+  await visible("#census");
+  assert.equal(await page.locator("#decisions i").count(), 192);
+  assert.equal(await page.locator("#decisions .changed").count(), 1);
+  await click("#decisions>div:nth-child(2) button");
+  assert.equal(await read("#decision-id"), "2086");
+  await page.goBack();
+  await visible("#margin");
+  assert.ok(Math.abs(before - await page.evaluate(() => scrollY)) < 3, "Return to the same paragraph");
+  await click("#wait-options [value='16']");
+  assert.match(await read("#wait-result"), /74\.0.*136\.3/);
+  await click("#order-options [value='1']");
+  assert.equal(await read("#ending mark"), "the");
+  await click("#paris a[href='#reordered']");
+  await move("#fixed-call", 20);
+  assert.match(await read("#fixed-result"), /151,157.*both chose ID 11/);
+
+  await visit("view=start", "#start-title");
+  await move("#reply-range", 1);
+  await click("#next-reply-token");
+  assert.equal(await page.inputValue("#reply-range"), "2");
+  await click("#start-serving");
+  await click("[data-action='next-step']");
+  assert.match(page.url(), /chapter=serving.*step=1/);
+  await visit("view=contract&plan=missing-input&scenario=tie", "#guide");
+  await visible("[data-plan='missing-input'][aria-pressed='true']");
+  await visit("view=faster&case=rejected", "#guide");
+  await visible("[data-case='rejected'][aria-pressed='true']");
+  await click(".return-links [href='#essay']");
+  await visible("#essay");
+  await click(".mast [href^='#view=token']");
+  await visible("#detail-view");
+  assert.match(page.url(), /route=direct.*component=tokenizer.*chapter=conversation/);
+
+  const pages = await page.locator("[data-page]").evaluateAll(items => items.map(item => item.id));
+  for (const width of [320, 390, 640, 768, 1024, 1360]) {
+    await page.setViewportSize({width, height:800});
+    for (const id of pages) {
+      await visit(id, "#" + id);
+      const extent = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(extent <= width, `#${id} extends to ${extent}px at ${width}px`);
+    }
+  }
+  assert.deepEqual(errors, []);
+  const plain = await browser.newPage({javaScriptEnabled:false, offline:true});
+  await plain.goto(pageURL);
+  for (const id of pages) assert.ok(await plain.locator("#" + id).isVisible(), id);
+  assert.equal(await plain.locator("#book button:visible").count(), 0);
+  assert.equal(await plain.locator("#reply-a mark").textContent(), "third");
+  console.log(`Checked ${pages.length} reading pages at six widths, playback, evidence, engine links, history and script-free text.`);
+}
+
+(async () => {
+  const browser = await chromium.launch({headless:true});
+  try { await check(browser); }
+  finally { await browser.close(); }
+})().catch(error => {console.error(error); process.exitCode = 1;});

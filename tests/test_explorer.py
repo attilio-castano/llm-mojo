@@ -12,6 +12,7 @@ import hashlib
 from html.parser import HTMLParser
 from importlib import util
 import json
+import re
 from pathlib import Path
 import shutil
 import statistics
@@ -63,9 +64,20 @@ class RuntimeResources(HTMLParser):
     def __init__(self):
         super().__init__()
         self.urls = []
+        self.ids = Counter()
+        self.links = []
+        self.labels = []
 
     def handle_starttag(self, tag, attributes):
         attributes = dict(attributes)
+        if 'id' in attributes:
+            self.ids[attributes['id']] += 1
+        if tag == 'a' and 'href' in attributes:
+            self.links.append(attributes['href'])
+        if 'for' in attributes:
+            self.labels.extend(attributes['for'].split())
+        if 'aria-labelledby' in attributes:
+            self.labels.extend(attributes['aria-labelledby'].split())
         if tag in {"script", "img", "iframe", "audio", "video", "source"} and "src" in attributes:
             self.urls.append(attributes["src"])
         if tag == "link" and attributes.get("rel") in {"stylesheet", "preload", "modulepreload"}:
@@ -133,6 +145,39 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertEqual([url for url in resources.urls if not url.startswith("data:")], [])
         self.assertNotIn("__EXPLORER_DATA__", html)
         self.assertNotRegex(html, r"@import\s|url\(\s*['\"]?https?://")
+
+    def test_reading_routes_and_accessible_references_resolve(self):
+        page = RuntimeResources()
+        html = (ROOT / EXPLORER / 'index.html').read_text()
+        page.feed(html)
+        self.assertNotRegex(html, r'__[A-Z_]+__')
+        self.assertEqual([key for key, count in page.ids.items() if count != 1], [])
+        self.assertTrue({'essay', 'experiments', 'evidence', 'engine-ui', 'arithmetic',
+                         'execution', 'memory', 'scheduling'} <= page.ids.keys())
+        for target in page.labels:
+            self.assertIn(target, page.ids)
+        for href in page.links:
+            with self.subTest(href=href):
+                if href.startswith('#view='):
+                    self.assertRegex(href, r'^#view=(start|faster|contract|token)(&|$)')
+                elif href.startswith('#'):
+                    self.assertIn(href[1:], page.ids)
+                else:
+                    self.assertTrue(href.startswith(self.manifest['repository']), href)
+        for name in ('reader', 'evidence'):
+            script = (ROOT / EXPLORER / f'{name}.js').read_text()
+            for target in re.findall(r"(?:\$|choose|slide|tracks|phrase)\('([\w-]+)'", script):
+                self.assertIn(target, page.ids, name)
+
+    def test_opening_figure_has_the_recorded_text_without_scripts(self):
+        source = (ROOT / EXPLORER / 'essay.html').read_text()
+        paris = self.data['figures']['paris']
+        for side, words in zip('ab', paris['replies']):
+            excerpt = re.search(fr'<p id="reply-{side}">(.+?)</p>', source)[1]
+            self.assertEqual(re.sub('<[^>]+>', '', excerpt), ''.join(words[:18]).strip())
+            self.assertIn('<mark>' + words[11].strip() + '</mark>', excerpt)
+        self.assertEqual(re.findall(r'<span>(\w+)<small>(\d+)</small></span>', source),
+                         [(t.strip(), str(i)) for t, i in zip(paris['prompt'], paris['ids'])])
 
     def test_check_rejects_stale_html_without_overwriting_it(self):
         with self.copied_inputs() as root:

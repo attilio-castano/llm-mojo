@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="How does a language model turn your message into a reply? Explore an inference engine built from first principles in Mojo on an Apple Silicon Mac.">
+<meta name="description" content="The same five tokens produced two different replies. Follow a Mojo inference engine from the words on screen to the arithmetic on an Apple GPU.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%275%27 fill=%27%23245e49%27/%3E%3Ctext x=%278%27 y=%2723%27 font-family=%27monospace%27 font-size=%2724%27 fill=%27white%27%3Em%3C/text%3E%3C/svg%3E">
-<title>llm-mojo — Inside the engine</title>
+<title>The twelfth token · llm-mojo</title>
 <style>
 :root{--paper:#f8f7f2;--panel:#fffefa;--ink:#252f2b;--muted:#68726b;--line:#dedfd5;--green:#245e49;--wash:#e8efe6;--ochre:#98682d;--ochre-wash:#f4ecdc;--blue:#466677;--blue-wash:#eaf0f2;--red:#a14738;--red-wash:#f7eae4;--serif:Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--sans)}button,input,select{font:inherit}button,a,input,select{touch-action:manipulation}button{color:inherit;cursor:pointer}button:disabled{cursor:default;opacity:.42}a{color:var(--green);text-underline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ochre);outline-offset:4px}button{border:1px solid var(--line);background:var(--panel);border-radius:5px}button:hover:not(:disabled){border-color:var(--green)}button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}h1,h2,h3,p{margin-top:0}h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.035em}h1{font-size:clamp(34px,3.4vw,54px);line-height:1.06;margin-bottom:15px}h2{font-size:29px;line-height:1.15;margin-bottom:12px}h3{font-size:14px;line-height:1.4;margin-bottom:8px}p{margin-bottom:14px}small,.small{font-size:12px;color:var(--muted)}.mono{font-family:var(--mono);font-size:11px}.eyebrow{font:10px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}.skip{position:fixed;top:-70px;left:225px;background:var(--panel);padding:12px;z-index:20}.skip:focus{top:10px}
@@ -26,13 +26,16 @@
 @media(max-width:1150px){.start-hero{gap:28px;grid-template-columns:minmax(0,1.4fr) minmax(210px,.8fr)}.start-hero h1{font-size:48px}.start-conversation{gap:17px}.start-questions{gap:20px}}
 @media(max-width:1000px){.start-hero{grid-template-columns:minmax(0,1fr)}.start-note{max-width:680px}.start-hero h1{max-width:780px;font-size:55px}.start-next{align-items:start;flex-direction:column}.start-milestone{grid-template-columns:110px minmax(0,1fr)}.start-milestone button{grid-column:2;min-height:30px}.start-questions{gap:18px}}
 @media(max-width:700px){.navigation button{gap:5px;padding:8px 5px;font-size:10px}.navigation .nav-index{display:none}.start-view{padding-top:28px}.start-hero{padding-bottom:28px;gap:24px}.start-hero h1{font-size:42px}.start-lede{font-size:15px}.start-note{padding-left:17px}.start-note p{font-size:13px}.start-demo-head{padding:20px 18px 0;flex-direction:column;gap:0}.start-demo-head h2{font-size:28px}.start-demo-head .badge{margin-bottom:18px}.start-conversation{grid-template-columns:minmax(0,1fr);padding:0 18px 18px;gap:12px}.start-message{padding:14px}.start-answer{font-size:21px;min-height:130px}.start-playback,.start-demo-foot{padding:14px 18px}.start-control-row{align-items:start;flex-direction:column;gap:8px}.start-playback .range-row{flex-wrap:wrap;gap:2px}.start-playback input{flex-basis:100%}.start-section{padding-top:36px}.start-mechanism{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px}.start-mechanism button{min-height:91px;padding:12px}.start-explanation{grid-template-columns:minmax(0,1fr);gap:17px;padding:19px}.start-explanation .start-button{justify-self:start}.start-questions{grid-template-columns:minmax(0,1fr);gap:22px}.start-question h3{margin-bottom:8px}.start-question p{margin-bottom:5px}.start-progress-head{align-items:start;flex-direction:column;gap:0}.start-milestone{grid-template-columns:minmax(0,1fr);gap:10px}.start-milestone button{grid-column:auto;justify-self:start}.start-next{padding:20px}.start-next .start-actions{flex-shrink:1}.start-view .footer{font-size:10px}}
+__READER_STYLE__
 </style>
 </head>
 <body>
+__READER__
+<div id="engine-ui" hidden>
 <a class="skip" href="#main">Skip to the explorer</a>
 <aside class="sidebar" aria-label="Explorer navigation">
-  <a class="wordmark" href="#view=start"><span class="brand-mark" aria-hidden="true">m</span>llm-mojo</a>
-  <p class="descriptor">An inference engine, opened up.</p>
+  <a class="wordmark" href="#essay"><span class="brand-mark" aria-hidden="true">←</span>llm-mojo</a>
+  <nav class="return-links" aria-label="Return to the study"><a href="#essay">Essay</a><a href="#experiments">Experiments</a><a href="#evidence">Evidence</a></nav>
   <p class="nav-caption">Inside the engine</p>
   <nav class="navigation" aria-label="Guided views">
     <button type="button" data-view="start" aria-current="page"><span class="nav-index">00</span><span>Start here</span></button>
@@ -73,9 +76,9 @@
       <div class="start-questions"><article class="start-question"><h3>How does the engine work?</h3><p>Follow one conversation, then see how several requests share a GPU step. Inspect which component owns the work and the memory it uses.</p><button type="button" class="text-button" data-view="token">Follow a prompt ↗</button></article><article class="start-question"><h3>What makes a reply faster?</h3><p>A faster GPU operation may save little time in a complete reply. Compare an accepted optimization with a promising candidate that missed its measured goal.</p><button type="button" class="text-button" data-view="faster">Follow an optimization ↗</button></article><article class="start-question"><h3>How do we check a change?</h3><p>Independent numerical tests compare results. Measurements test speed. Compile-time checks reject particular invalid token-selection plans before execution.</p><button type="button" class="text-button" data-view="contract">Explore a small checked example ↗</button></article></div>
     </section>
     <section class="start-section" aria-labelledby="start-progress-title">
-      <div class="start-progress-head"><h2 id="start-progress-title">What works, and what comes next.</h2><time datetime="2026-10-16" class="eyebrow">As of October 16, 2026</time></div>
+      <div class="start-progress-head"><h2 id="start-progress-title">The recordings and later work.</h2></div>
       <article class="start-milestone"><span class="badge">Working chat</span><div><h3>A conversation runs locally on the Mac’s GPU.</h3><p>The native Mojo engine turns messages into token IDs, runs Qwen2.5-0.5B-Instruct, and streams the reply. Model weights and previously computed context stay loaded between turns.</p></div><button type="button" class="text-button" data-source="studies/model_generation/chat.md">Chat checks ↗</button></article>
-      <article class="start-milestone"><span class="badge">Serving core</span><div><h3>Several requests can share the computation.</h3><p>The core schedules requests, manages their stored context, handles cancellation, and can recompute under memory pressure. Its recorded walkthrough uses a reference execution path; a multi-request frontend and prefix caching remain future work.</p></div><button type="button" class="text-button" id="start-serving">See the serving core ↗</button></article>
+      <article class="start-milestone"><span class="badge">Serving core</span><div><h3>Several requests can share the computation.</h3><p>The core schedules requests, manages their stored context, handles cancellation, and can recompute under memory pressure. This walkthrough uses a reference execution path. Later work includes <a href="#memory">native prefix reuse</a> and <a href="#max">batched execution with compiled MAX models</a>.</p></div><button type="button" class="text-button" id="start-serving">See the serving core ↗</button></article>
       <article class="start-milestone"><span class="badge amber">Open research</span><div><h3>Can different schedules give exactly the same result?</h3><p>Processing the same prompt in different chunk sizes can change floating-point arithmetic. Exact agreement for the full model remains open. The small host compile-time example checks one selection step; it does not establish GPU or full-model correctness.</p></div><button type="button" class="text-button" data-source="docs/project.md">Goals and open questions ↗</button></article>
     </section>
     <aside class="start-next"><div><h2>Follow the work into the code.</h2><p>The detailed explorer connects architecture, recorded runs, performance decisions and correctness checks to source excerpts. You can inspect a component without installing Mojo or downloading model weights.</p></div><div class="start-actions"><button type="button" class="start-button primary" data-view="token">Open the explorer ↗</button></div></aside>
@@ -109,7 +112,7 @@
 <div class="inspector-backdrop" id="inspector-backdrop"></div>
 <dialog class="source-dialog" id="source-dialog" aria-labelledby="source-title"><div class="dialog-head"><div><h2 id="source-title"></h2><p id="source-location"></p></div><button type="button" id="close-source" aria-label="Close source excerpt">×</button></div><pre class="source-code" id="source-code"></pre><div class="dialog-footer"><a id="source-link" target="_blank" rel="noopener noreferrer">Full file at recorded revision ↗</a><span id="source-hash" class="mono"></span></div></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
-<noscript><p style="padding:25px">This explorer uses local JavaScript for navigation and playback. Read the <a href="https://github.com/attilio-castano/llm-mojo/blob/main/docs/walkthrough.md">written walkthrough</a> instead.</p></noscript>
+</div>
 <!-- Pretext is vendored for local text measurement. License and notices:
 __PRETEXT_LICENSE__
 -->
@@ -133,7 +136,8 @@ const startSteps=[
  {title:'Scores become one next token.',body:'The model produces a score for each possible token. This engine chooses the highest-scoring one, with a fixed rule for ties. The tokenizer converts that selected ID back into bytes that can become visible text.',stage:2,component:'selection'},
  {title:'Each new piece reuses the processed context.',body:'The selected token becomes the input to the next model pass. The stored keys and values—the KV cache—let it use earlier context without recomputing that context. This repeated single-token pass is called decode.',stage:3,component:'kv'}
 ];
-const state={view:'start',route:'direct',component:'tokenizer',chapter:'conversation',stage:0,step:0,case:'accepted',plan:'sequential',scenario:'ordinary',trace:16,preview:START_TOKENS.length,explain:0};
+const defaults={view:'start',route:'direct',component:'tokenizer',chapter:'conversation',stage:0,step:0,case:'accepted',plan:'sequential',scenario:'ordinary',trace:16,preview:START_TOKENS.length,explain:0};
+const state={...defaults};
 let startReplyTimer=null;
 let inspectorReturnFocus=null,sourceReturnFocus=null,toastTimer=null;
 const components={
@@ -157,7 +161,7 @@ token:{kicker:'01 / Follow the computation',title:'Inside the inference engine.'
 faster:{kicker:'02 / Follow the investigation',title:'What makes one token faster?',description:'Change how work moves through the engine. Check the numbers, measure the complete token, and keep the results that miss the gate.'},
 contract:{kicker:'03 / Follow the correctness argument',title:'Check before execution.',description:'Can token selection be rearranged without changing its result? Inspect a small checked example, then follow the boundary of that claim.'}
 };
-function updateHash(){const p=new URLSearchParams();['view','route','component','chapter','stage','step','case','plan','scenario','trace'].forEach(k=>p.set(k,state[k]));if(state.view==='start'){p.set('preview',state.preview);p.set('explain',state.explain);}history.replaceState(null,'','#'+p.toString());}
+function updateHash(){const p=new URLSearchParams();['view','route','component','chapter','stage','step','case','plan','scenario','trace'].forEach(k=>p.set(k,state[k]));if(state.view==='start'){p.set('preview',state.preview);p.set('explain',state.explain);}history.replaceState(history.state,'','#'+p.toString());}
 function readHash(){const p=new URLSearchParams(location.hash.slice(1));const allowed={view:['start','token','faster','contract'],route:['direct','engine'],component:Object.keys(components),chapter:['conversation','serving'],case:['accepted','rejected'],plan:['sequential','balanced','reordered-repeated','missing-input'],scenario:['ordinary','tie','nonfinite']};if(!allowed.view.includes(p.get('view')))state.view='start';Object.keys(allowed).forEach(k=>{if(allowed[k].includes(p.get(k)))state[k]=p.get(k);});state.stage=Math.max(0,Math.min(5,Math.trunc(Number(p.get('stage')))||0));state.step=Math.max(0,Math.min((DATA.serving.steps||[]).length-1,Math.trunc(Number(p.get('step')))||0));state.trace=p.has('trace')?Math.max(0,Math.min(16,Math.trunc(Number(p.get('trace')))||0)):16;state.preview=p.has('preview')?Math.max(0,Math.min(START_TOKENS.length,Math.trunc(Number(p.get('preview')))||0)):START_TOKENS.length;state.explain=Math.max(0,Math.min(startSteps.length-1,Math.trunc(Number(p.get('explain')))||0));}
 function excerptText(count){return new TextDecoder().decode(new Uint8Array(START_TOKENS.slice(0,count).flatMap(token=>token.bytes)),{stream:true});}
 function renderStart(){
@@ -188,7 +192,7 @@ function playReply(){
 function openView(view){
  stopReply();closeInspector();state.view=view;render();
  const heading=view==='start'?$('start-title'):$('page-title');
- heading.tabIndex=-1;heading.focus({preventScroll:true});document.querySelector('main').scrollIntoView({block:'start'});
+ heading.tabIndex=-1;heading.focus({preventScroll:true});$('main').scrollIntoView({block:'start'});
 }
 function inspectStartStep(){
  const step=startSteps[state.explain];state.route='direct';state.chapter='conversation';state.stage=step.stage;state.component=step.component;openView('token');
@@ -256,7 +260,7 @@ function render(){
 }
 function showSource(path){const s=(DATA.sources||{})[path];if(!s){showToast('Source snapshot unavailable for '+path);return;}sourceReturnFocus=document.activeElement;$('source-title').textContent=path;$('source-location').textContent='Snapshot '+String(s.revision||DATA.meta.revision).slice(0,12)+' · lines '+(s.startLine||1)+'–'+(s.endLine||'');const excerpt=s.excerpt||s.text||'';$('source-code').textContent=Array.isArray(excerpt)?excerpt.join('\n'):excerpt;$('source-link').href=s.url||'https://github.com/attilio-castano/llm-mojo/blob/'+s.revision+'/'+path;$('source-link').textContent='Full file at source revision ↗';$('source-hash').textContent='SHA-256 '+String(s.sha256||'').slice(0,12);$('source-dialog').showModal();}
 function showToast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true;},2600);}
-function handleClick(event){const button=event.target.closest('button');if(!button)return;const d=button.dataset;if(d.source){showSource(d.source);return;}if(d.view){if(state.view==='start'&&d.view==='token'){state.route='direct';state.chapter='conversation';state.stage=0;state.component='tokenizer';}openView(d.view);return;}if(d.explain!=null){state.explain=Number(d.explain);renderStart();updateHash();return;}if(d.route){state.route=d.route;if(state.view==='token'){state.chapter=d.route==='engine'?'serving':'conversation';}render();return;}if(d.component){state.component=d.component;renderInspector(true);updateHash();return;}if(d.chapter){state.chapter=d.chapter;state.route=d.chapter==='serving'?'engine':'direct';render();return;}if(d.stage!=null){state.stage=Number(d.stage);render();return;}if(d.case){state.case=d.case;render();return;}if(d.plan){state.plan=d.plan;state.trace=16;render();return;}if(d.trace!=null){state.trace=Number(d.trace);render();return;}if(d.scenario){state.scenario=d.scenario;render();return;}if(d.action){const a=d.action;if(a==='restart-token')state.stage=0;if(a==='previous-token')state.stage=Math.max(0,state.stage-1);if(a==='next-token')state.stage=Math.min(5,state.stage+1);if(a==='previous-step')state.step=Math.max(0,state.step-1);if(a==='next-step')state.step=Math.min(DATA.serving.steps.length-1,state.step+1);render();}}
+function handleClick(event){if(!$('engine-ui').contains(event.target))return;const button=event.target.closest('button');if(!button)return;const d=button.dataset;if(d.source){showSource(d.source);return;}if(d.view){if(state.view==='start'&&d.view==='token'){state.route='direct';state.chapter='conversation';state.stage=0;state.component='tokenizer';}openView(d.view);return;}if(d.explain!=null){state.explain=Number(d.explain);renderStart();updateHash();return;}if(d.route){state.route=d.route;if(state.view==='token'){state.chapter=d.route==='engine'?'serving':'conversation';}render();return;}if(d.component){state.component=d.component;renderInspector(true);updateHash();return;}if(d.chapter){state.chapter=d.chapter;state.route=d.chapter==='serving'?'engine':'direct';render();return;}if(d.stage!=null){state.stage=Number(d.stage);render();return;}if(d.case){state.case=d.case;render();return;}if(d.plan){state.plan=d.plan;state.trace=16;render();return;}if(d.trace!=null){state.trace=Number(d.trace);render();return;}if(d.scenario){state.scenario=d.scenario;render();return;}if(d.action){const a=d.action;if(a==='restart-token')state.stage=0;if(a==='previous-token')state.stage=Math.max(0,state.stage-1);if(a==='next-token')state.stage=Math.min(5,state.stage+1);if(a==='previous-step')state.step=Math.max(0,state.step-1);if(a==='next-step')state.step=Math.min(DATA.serving.steps.length-1,state.step+1);render();}}
 document.addEventListener('click',handleClick);
 document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();const main=$('main');main.tabIndex=-1;main.focus();main.scrollIntoView({block:'start'});});
 document.addEventListener('input',event=>{if(event.target.id==='reply-range'){stopReply();state.preview=Number(event.target.value);renderStart();updateHash();}if(event.target.id==='serving-range'){state.step=Number(event.target.value);renderToken();updateHash();}});
@@ -270,7 +274,6 @@ $('inspector-backdrop').addEventListener('click',closeInspector);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('source-dialog').open)closeInspector();if(event.key==='Tab'&&$('inspector').classList.contains('mobile-open')&&!$('source-dialog').open){const items=Array.from($('inspector').querySelectorAll('button,a,[tabindex]')).filter(n=>!n.disabled);const first=items[0],last=items[items.length-1];if(event.shiftKey&&(document.activeElement===first||document.activeElement===$('inspector'))){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
 $('share').addEventListener('click',async()=>{updateHash();try{await navigator.clipboard.writeText(location.href);showToast('Link copied to this exact view.');}catch(e){showToast('Copy the address bar to share this view.');}});
 matchMedia('(max-width:1000px)').addEventListener('change',event=>{if(!event.matches)closeInspector();});
-window.addEventListener('hashchange',()=>{stopReply();closeInspector();readHash();render();});
 let measureTimer;
 function measureText(){clearTimeout(measureTimer);measureTimer=setTimeout(async()=>{if(!globalThis.Pretext)return;await document.fonts.ready;document.querySelectorAll('[data-pretext]').forEach(el=>{if(!el.getClientRects().length)return;const style=getComputedStyle(el);const handle=Pretext.prepare(el.textContent,style.font);const result=Pretext.layout(handle,el.clientWidth,parseFloat(style.lineHeight));el.style.minHeight=Math.ceil(result.height)+'px';});},30);}
 window.addEventListener('pretext-ready',measureText);new ResizeObserver(drawConnections).observe(document.querySelector('.map-flow'));const titleObserver=new ResizeObserver(measureText);titleObserver.observe($('page-title'));titleObserver.observe($('start-title'));
@@ -282,7 +285,7 @@ $('inspect-start-step').addEventListener('click',inspectStartStep);
 $('start-serving').addEventListener('click',()=>{state.route='engine';state.chapter='serving';state.component='engine';state.step=0;openView('token');$('guide').scrollIntoView({block:'start'});});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopReply();if(state.view==='start')renderStart();}});
 $('header-revision').textContent='SOURCE '+String(DATA.meta.revision||'').slice(0,7);
-readHash();render();
+__READER_SCRIPT__
 </script>
 </body>
 </html>
