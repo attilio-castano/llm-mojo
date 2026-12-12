@@ -42,8 +42,13 @@
   function showReply(n) {
     $('cursor').value = n;
     $('position').value = n + ' / 32';
-    phrase('reply-a', paris.replies[0], n, 11);
-    phrase('reply-b', paris.replies[1], n, 11);
+    $('cursor').setAttribute('aria-valuetext', n + ' of 32 generated tokens');
+    // Keep the playback bar still. Everything past the period at 18 is shared.
+    const stop = Math.min(n, 18);
+    phrase('reply-a', paris.replies[0], stop, 11);
+    phrase('reply-b', paris.replies[1], stop, 11);
+    $('common-tail').hidden = n <= 18;
+    $('reply-tail').textContent = paris.replies[0].slice(18,n).join('').trim();
   }
   slide('cursor', n => { pause(); showReply(n); });
   $('replay').onclick = () => {
@@ -122,10 +127,27 @@
       ? `Your second token arrived at ${a} ms. Their first arrived at ${b} ms.`
       : `Your second token and their first became available together at ${a} ms.`;
   });
+  let adjacent = false;
+  function showLane(lane) {
+    $('lane-number').value = lane;
+    const indices = Array.from({length:4}, (_, i) => adjacent ? lane*4 + i : lane + 32*i);
+    $('lane-indices').textContent = 'Product indices ' + indices.join(', ');
+    $('products').innerHTML = Array.from({length:128}, (_, i) => {
+      const kind = !indices.includes(i) ? '' : adjacent ? 'contiguous' : 'strided';
+      return `<i class="${kind}" title="Product ${i}"></i>`;
+    }).join('');
+  }
+  slide('lane', showLane);
   choose('order-options', 0, i => {
-    $('lane-indices').textContent = 'Lane 0 · Product indices ' + (i ? '0, 1, 2, 3' : '0, 32, 64, 96');
-    phrase('ending', F.order.replies[i], i ? 19 : 18, 8, Boolean(i));
+    adjacent = Boolean(i);
+    showLane(+$('lane').value);
+    phrase('ending', F.order.replies[i], adjacent ? 13 : 18, 8, adjacent);
   });
+  function differences(id, [a,b]) {
+    $(id).innerHTML = a.map((token, i) => token === b[i] ? '<i></i>' : '<i class="changed"></i>').join('');
+  }
+  differences('split-strip', paris.replies);
+  differences('sum-strip', F.order.replies);
 
   __EXPERIMENTS_SCRIPT__
   __EVIDENCE_SCRIPT__

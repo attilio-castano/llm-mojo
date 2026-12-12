@@ -106,6 +106,11 @@
 #book .scrub #jump {position:absolute;top:22px;left:calc(35.484% + 2px);transform:translateX(-50%);font:12px var(--mono);padding:0 9px;min-height:28px;color:var(--rust);background:none;border:0;text-decoration:underline}
 #book .opening figcaption {margin-top:26px;font-size:13px}
 #book #replay {min-width:82px}
+#book .common-tail {margin:28px auto 0;width:min(100%,570px)}
+#book .common-tail p {font:22px/1.35 var(--serif);min-height:2.7em;text-wrap:balance;margin:6px auto 0}
+#book .common-tail p::after {content:'…';color:var(--muted)}
+#book .plate>.controls:first-child {margin:0 auto 20px;padding-top:0;border:0}
+#book:not(.ready) a[href^="#view="] {display:none}
 
 /* One prediction and its stored context */
 #book .pass {position:relative;width:min(100%,540px);padding-right:48px;margin:auto;display:grid;gap:13px;justify-items:center;text-align:center}
@@ -145,7 +150,18 @@
 #book .tracks>div:nth-child(even) i {background:var(--rust)}
 #book .ticks {display:flex;justify-content:space-between;font:11px var(--mono);color:var(--muted)}
 #book .indices {text-align:center;font:14px var(--mono);margin:20px auto;color:var(--muted)}
-#book .continuation {max-width:550px;font:26px/1.45 var(--serif);letter-spacing:-.02em;margin:0 auto}
+#book .product-map, #book .comparison-strip div[aria-hidden] {display:grid;grid-template-columns:repeat(32,1fr);gap:3px}
+#book .product-map {max-width:590px;margin:20px auto}
+#book .product-map i {height:clamp(8px,1.8vw,15px);background:#e3e4da}
+#book .product-map .strided {background:var(--green)}
+#book .product-map .contiguous {background:var(--rust)}
+#book #lane + output {min-width:24px}
+#book .comparison-strip {font:14px var(--sans);margin:30px auto}
+#book .comparison-strip div:not([aria-hidden]) {display:flex;gap:14px;justify-content:space-between;align-items:baseline;margin:20px 0 9px}
+#book .comparison-strip span {font:12px var(--mono);color:var(--rust)}
+#book .comparison-strip i {height:20px}
+#book .comparison-strip i:not(.changed) {background:#bed4c7}
+#book .continuation {max-width:550px;min-height:2.9em;font:26px/1.45 var(--serif);letter-spacing:-.02em;margin:0 auto}
 @media(max-width:700px){
   #book .mast {flex-wrap:wrap;gap:0;padding:7px 0 4px}
   #book .mast nav {order:3;justify-content:space-between;width:100%;gap:4px;font-size:13px}
@@ -166,11 +182,15 @@
   #book .legend i {width:3px;height:11px}
   #book.ready .playback {gap:10px;margin-top:16px}
   #book .opening figcaption {font-size:12px}
+  #book .common-tail p {font-size:19px}
   #book .prose {font-size:19px;line-height:1.55}
   #book .plate {padding:22px 14px 18px;margin:28px -6px}
   #book .command-row {grid-template-columns:1fr auto;gap:6px}
   #book .command-row div {grid-row:2;grid-column:1/-1;gap:1px}
-  #book .continuation {font-size:22px}
+  #book .continuation {font-size:22px;min-height:4.35em}
+  #book .product-map, #book .comparison-strip div[aria-hidden] {gap:2px}
+  #book .comparison-strip span {font-size:11px}
+  #book .comparison-strip {font-size:13px}
   #book .layers-label {font-size:11px}
   #book button {min-height:44px;padding:7px 10px;font-size:13px}
   #book .result {font-size:15px}

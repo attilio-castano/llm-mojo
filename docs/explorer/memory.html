@@ -39,7 +39,7 @@
       </div>
       <div class="controls live"><label for="address">Token number</label><input id="address" type="range" min="1" max="128" value="33"><output for="address" id="address-number">33</output></div>
       <p class="result" id="address-result" aria-live="polite">Token 33 is in block B, at offset 0. The table locates B in the pool.</p>
-      <figcaption>Illustrative address translation with 32 positions per block. Token numbers start at one. Physical block numbers and offsets start at zero. The order in which attention visits past tokens can stay fixed. <a href="#view=token&amp;route=engine&amp;chapter=serving&amp;component=blocks">Inspect a recorded block table →</a></figcaption>
+      <figcaption>Illustrative address translation with 32 positions per block. Token numbers start at one. Physical block numbers and offsets start at zero. The order in which attention visits past tokens can stay fixed. <a href="#view=token&amp;route=engine&amp;chapter=serving&amp;component=blocks">Inspect block accounting in a recorded batch →</a></figcaption>
     </figure>
     <div class="prose">
       <p>There’s a price. Before the GPU can read a key it may have to read the address of its block. In the original kernel, a group of threads worked on every 32nd key. With 32 slots per block, <em>each key</em> came from a different block.</p>

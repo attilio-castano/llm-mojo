@@ -17,9 +17,15 @@ def paris(generation, diagnostics, generation_hash, decode):
     require(len(runs) == len(cases) == 6
             and diagnostics['specification']['history_source_sha256'] == generation_hash,
             'diagnostics belong to a different generation')
+    source = generation['build']['source']['repository']
+    require(not source['dirty'] and source['commit'] == '3834fd8205d7d5cd606c362e397afc60e5ad9c7c'
+            and generation['policy'] == 'fast', 'recorded prompt source or policy changed')
     decisions = []
     for run, case in zip(runs, cases):
         prompt = run['prompt_ids']
+        device = [e['value'] for e in run['events'] if e['event'] == 'device']
+        require(device == ['Apple M4 Pro/metal'] and run['unobserved_output_exact'],
+                'generation device or observer check changed')
         require(case['ids'] == prompt + run['tokens'][:-1], 'diagnostic history changed')
         rows = sorted((x for x in diagnostics['diagnostics']
                        if x['case'] == case['name'] and x['mode'] == 'scheduled'
@@ -44,6 +50,9 @@ def paris(generation, diagnostics, generation_hash, decode):
             and [a['chunk_rows'], b['chunk_rows']] == [0, 4]
             and [i for i, (x, y) in enumerate(zip(a['tokens'], b['tokens'])) if x != y] == [11],
             'opening comparison changed')
+    calls = [[(int(e['index']), int(e['value'])) for e in r['events'] if e['event'] == 'configuration']
+             for r in (a, b)]
+    require(calls == [[(0, 0)], [(0, 0), (4, 0)]], 'prompt configuration changed')
     texts = [decode(r['tokens']) for r in (a, b)]
     require([''.join(t) for t in texts] == [a['text'], b['text']], 'recorded text mismatch')
     return dict(prompt=decode(a['prompt_ids']), ids=a['prompt_ids'], replies=texts,
@@ -52,14 +61,17 @@ def paris(generation, diagnostics, generation_hash, decode):
 
 def projections(archive, decode):
     diag = archive['diagnostics']
+    require(archive['timing']['build']['source']['repository']['commit'] ==
+            '3185eea5cf08ec4d6a13a9b5694567ccdab31f5f', 'projection source changed')
     replies = []
-    for arm in ['5', '8']:
+    for arm, expected in [('5', (56, 186)), ('8', (57, 185))]:
         choices = diag['hf'][arm]['choices']
         # history-1 = prompt 0, chunk size 4. Its one-row prefill tail is call 1.
         rows = [x for x in choices if x['source'] == 'history' and x['case'] == 'history-1']
-        require([x['call'] for x in rows] == list(range(1, 33)) and len(choices) == 244
-                and sum(x['token'] == x['reference_token'] for x in choices) == 242,
-                'projection comparison changed')
+        require([x['call'] for x in rows] == list(range(1, 33))
+                and Counter(x['source'] for x in choices) == {'decode': 57, 'history': 187}
+                and Counter(x['source'] for x in choices if x['token'] == x['reference_token'])
+                == {'decode': expected[0], 'history': expected[1]}, 'projection comparison changed')
         replies.append(decode([x['token'] for x in rows]))
     require(replies[0][:8] == replies[1][:8] and
             [t[8] for t in replies] == [' Europe', ' the'], 'unexpected ninth token')

@@ -12,20 +12,35 @@ import copy
 import csv
 import gzip
 import hashlib
+from html import escape
+from importlib import util
 import json
 from pathlib import Path
 import re
 import statistics
 import sys
 
-if __name__ == "__main__" and not __package__:
-    import figures
-else:
-    from docs.explorer import figures
+# The builder also runs by absolute filename in a checkout without a package
+# installation. Resolve its sibling without depending on cwd or sys.path.
+_spec = util.spec_from_file_location('explorer_figures', Path(__file__).with_name('figures.py'))
+figures = util.module_from_spec(_spec)
+_spec.loader.exec_module(figures)
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = Path('docs/explorer')
 MARKER = '__EXPLORER_DATA__'
+GPU_RUNS = {
+    'generation': 'Five-token prompt',
+    'reordered': 'Order of addition',
+    'residualNorm': 'Fewer commands',
+    'projectionArrangements': 'Projection widths',
+    'advancing': 'Advancing positions',
+    'paged': 'Block lookups',
+    'loop': 'Offsets loaded first',
+    'prefix': 'Prefix reuse',
+    'caps': 'Prompt caps',
+    'engineOffline': 'Serving walkthrough',
+}
 
 
 def digest(data):
@@ -129,12 +144,24 @@ def source_records(root, manifest, recorded=None):
     return result
 
 
+def run_identity(record):
+    """Read the environment of each run separately, including older archive layouts."""
+    build = record.get('timing', record)['build']
+    repo = build['source']['repository']
+    env = build.get('environment') or record['environment']
+    hw, sw = env['hardware'], env['software']
+    require(not repo['dirty'] and re.fullmatch(r'[0-9a-f]{40}', repo['commit']),
+            'a clean recorded revision is required for the GPU study')
+    require((hw['chip'], hw['gpu_api']) == ('Apple M4 Pro', 'metal'),
+            'the device does not match the M4 Pro / Metal figures')
+    return dict(revision=repo['commit'], device=hw['chip'] + ' / ' + hw['gpu_api'],
+                mojo=sw['mojo'], max=sw['max'])
+
+
 def provenance(record, paths=()):
     build = record.get('timing', record).get('build', {})
-    env = build.get('environment', {})
-    software = env.get('software', {})
-    hardware = env.get('hardware', {})
-    revision = build.get('source', {}).get('repository', {}).get('commit')
+    identity = run_identity(record)
+    revision = identity['revision']
     tracked = build.get('source', {}).get('sources', {})
     if paths:
         source_paths = list(paths)
@@ -153,8 +180,8 @@ def provenance(record, paths=()):
             'src/llm_mojo/swiglu.mojo', 'src/llm_mojo/linear.mojo',
         ) if p in tracked]
     require(source_paths and all(p in tracked for p in source_paths), 'measured source link absent from build receipt')
-    return dict(revision=revision, toolchain={'mojo': software.get('mojo'), 'max': software.get('max')},
-                device=hardware.get('chip', 'Apple M4 Pro') + ' / ' + hardware.get('gpu_api', 'metal'),
+    return dict(revision=revision, toolchain={'mojo': identity['mojo'], 'max': identity['max']},
+                device=identity['device'],
                 dtype='BF16 weights, stored boundaries and KV; FP32 reductions',
                 timingBoundary='Token upload through greedy completion; preparation and allocation excluded',
                 sourcePaths=source_paths,
@@ -462,9 +489,16 @@ def build_data(root=ROOT):
     receipt = json.loads((root / DIRECTORY / 'contract-receipt.json').read_text())
     recorded = load_recorded_sources(root, manifest, receipt)
     sources = source_records(root, manifest, recorded)
-    # Verify every declared asset, including report summaries and original hash manifests.
-    assets = {name: load_asset(root, manifest, name) for name, spec in manifest['assets'].items()
-              if not spec.get('figure')}
+    runs = {}
+
+    def read(name):
+        record = load_asset(root, manifest, name)
+        if name in GPU_RUNS:
+            runs[name] = run_identity(record)
+        return record
+
+    # Derive the large figures one at a time. Retain only the compact run identity.
+    assets = {name: read(name) for name, spec in manifest['assets'].items() if not spec.get('figure')}
     tokenizer = manifest['tokenizer']
     require(digest(json.dumps(tokenizer['pieces'], sort_keys=True, separators=(',', ':')).encode())
             == tokenizer['subsetSha256'], 'tokenizer subset checksum mismatch')
@@ -475,11 +509,23 @@ def build_data(root=ROOT):
                           device='Apple M4 Pro / Metal', recordedToolchain='Mojo 1.0.0 / MAX 26.5.0',
                           generatedFrom='Pinned recorded archives; no live inference in this page',
                           sourceRepository=manifest['repository']), sources=sources,
-                figures=figures.derive(manifest, lambda name: load_asset(root, manifest, name),
-                                       accepted, rejected),
+                figures=figures.derive(manifest, read, accepted, rejected), runs=runs,
                 chat=chat_data(accepted, manifest), serving=serving_data(assets['engineOffline'], manifest),
                 studies=study_data(accepted, rejected, assets['residualNormSummary'],
                                    assets['projectionArrangementsSummary'], manifest), proof=proof)
+
+
+def run_rows(manifest, runs):
+    """Keep the provenance table readable even without JavaScript."""
+    rows = []
+    for name, label in GPU_RUNS.items():
+        run = runs[name]
+        path = escape(manifest['assets'][name]['path'])
+        revision = run['revision']
+        rows.append(f'<tr><th scope="row"><a href="__REPO__/blob/main/{path}">{label}</a></th>'
+                    f'<td><a href="__REPO__/commit/{revision}">{revision[:7]}</a></td>'
+                    f'<td>{escape(run["mojo"])} / {escape(run["max"])}</td></tr>')
+    return '\n'.join(rows)
 
 
 def render(root=ROOT):
@@ -494,6 +540,9 @@ def render(root=ROOT):
     reader = (root / DIRECTORY / 'reader.html').read_text()
     for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence'):
         reader = include(reader, f'__{name.upper()}__', name + '.html')
+    payload = build_data(root)
+    require(reader.count('__RUN_ROWS__') == 1, 'missing GPU recording table')
+    reader = reader.replace('__RUN_ROWS__', run_rows(manifest, payload['runs']))
     reader = reader.replace('__STUDIES__', '__REPO__/blob/main/studies/model_generation')
     reader = reader.replace('__REPO__', manifest['repository'])
     script = (root / DIRECTORY / 'reader.js').read_text()
@@ -516,7 +565,7 @@ def render(root=ROOT):
             'vendored Pretext export bindings changed')
     module += '\n;globalThis.Pretext={prepare:X1,layout:Z1};window.dispatchEvent(new Event("pretext-ready"));\n'
     template = template.replace('__PRETEXT_SOURCE__', module).replace('__PRETEXT_LICENSE__', license_text.decode())
-    data = json.dumps(build_data(root), ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    data = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     # JSON lives in a script element: neutralize HTML closing sequences and JS line separators.
     data = data.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     return template.replace(MARKER, data)

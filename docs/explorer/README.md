@@ -19,6 +19,9 @@ Links to full studies and source on GitHub require a connection.
 - [Evidence](https://attilio-castano.github.io/llm-mojo/#evidence) explains the
   measurements, including the [192 decisions](https://attilio-castano.github.io/llm-mojo/#bounds)
   and the [two MAX comparisons](https://attilio-castano.github.io/llm-mojo/#max).
+  The [build table](https://attilio-castano.github.io/llm-mojo/#builds) links ten
+  GPU recordings to their source revisions. The builder checks the recorded
+  hardware and uses the compiler and runtime versions from each archive.
 - [Engine](https://attilio-castano.github.io/llm-mojo/#view=token) opens the
   component map. Follow a chat, inspect a 46-step serving batch, compare two
   optimization decisions or trace a token-selection plan. The original

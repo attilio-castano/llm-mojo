@@ -132,6 +132,15 @@ class ExplorerEvidenceTests(unittest.TestCase):
             cwd=root, capture_output=True, text=True, timeout=45,
         )
 
+    def test_builder_imports_its_sibling_when_run_from_another_directory(self):
+        builder_path = ROOT / EXPLORER / 'build.py'
+        with tempfile.TemporaryDirectory() as directory:
+            check = subprocess.run(
+                [sys.executable, '-I', '-B', str(builder_path), '--help'],
+                cwd=directory, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(check.returncode, 0, check.stderr)
+
     def test_generated_page_is_current_and_deterministic(self):
         first = builder.render(ROOT)
         self.assertEqual(first, builder.render(ROOT))
@@ -384,6 +393,22 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertEqual("".join(b[8:12]), " the world by population")
         self.assertEqual([c["call"] for c in order["fixed"] if c["before"] != c["after"]], [22])
         self.assertEqual([order["fixed"][i]["differing"] for i in (19, 21)], [151157, 134752])
+
+    def test_gpu_table_requires_the_recorded_platform_and_build(self):
+        runs = self.data["runs"]
+        self.assertEqual(set(runs), set(builder.GPU_RUNS))
+        html = (ROOT / EXPLORER / "index.html").read_text()
+        for name, run in runs.items():
+            with self.subTest(name=name):
+                self.assertEqual(run["device"], "Apple M4 Pro / metal")
+                versions = ("1.1.0", "26.6.0") if name in {"prefix", "caps"} else ("1.0.0", "26.5.0")
+                self.assertEqual((run["mojo"], run["max"]), versions)
+                self.assertIn('/commit/' + run["revision"], html)
+                self.assertIn('/blob/main/' + self.manifest["assets"][name]["path"], html)
+        build = copy.deepcopy(self.archives["residualNorm"]["timing"]["build"])
+        build["environment"]["hardware"]["gpu_api"] = "cpu"
+        with self.assertRaisesRegex(ValueError, "device"):
+            builder.run_identity({"build": build})
 
     def test_measured_figures_match_the_published_studies(self):
         f = self.data["figures"]

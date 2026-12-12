@@ -34,3 +34,14 @@
   #book .pair-bars {gap:2px}
   #book .key {justify-content:flex-start}
 }
+
+#book .builds {width:100%;border-collapse:collapse;text-align:left;margin:28px 0 42px;font:15px/1.4 var(--sans);letter-spacing:0}
+#book .builds :is(td,th) {border-bottom:1px solid var(--faint);padding:11px 8px 11px 0}
+#book .builds th {font:inherit;white-space:normal}
+#book .builds thead th {font-weight:600}
+#book .builds td {font:14px var(--mono);white-space:nowrap}
+#book .builds :last-child:is(th,td) {text-align:right;padding-right:0}
+@media(max-width:600px) {
+  #book .builds {font-size:13px}
+  #book .builds td {font-size:11px;letter-spacing:-.035em}
+}

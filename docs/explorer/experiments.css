@@ -3,7 +3,9 @@
 #book .experiment .title-block {padding-bottom:52px}
 #book .experiment .title-block h1 {font-size:clamp(46px,7.2vw,90px);margin-bottom:26px;max-width:900px}
 #book .folio a {text-decoration:none}
-#book .prose p+h2 {margin-top:1.4em}
+#book .experiment .prose p+h2 {margin-top:1.4em}
+#book .directory .contents, #book .dossier .contents {margin-top:0}
+#book .directory section:first-child {border-top:0}
 #book .turn-page {display:flex;justify-content:space-between;gap:24px;border-top:1px solid var(--faint);margin-top:48px;padding-top:22px;font:15px/1.4 var(--sans)}
 #book .turn-page a:last-child {text-align:right}
 #book .experiment .plate h3 {font-weight:500;text-align:center;margin:30px auto 20px}

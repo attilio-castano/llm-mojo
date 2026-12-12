@@ -9,7 +9,7 @@ const pageURL = pathToFileURL(join(__dirname, "index.html")).href;
 async function check(browser) {
   const errors = [];
   const page = await browser.newPage({reducedMotion:"reduce", offline:true});
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(12000);
   page.on("pageerror", error => errors.push(error.message));
   page.on("request", request => {
     if (/^https?:/.test(request.url())) errors.push(request.url());
@@ -42,7 +42,11 @@ async function check(browser) {
   assert.equal(await read("#position"), "12 / 32");
   await move("#cursor", 11);
   assert.equal(await read("#reply-a"), await read("#reply-b"));
+  const scrubY = () => page.locator("#cursor").evaluate(el => el.getBoundingClientRect().y + scrollY);
+  const startY = await scrubY();
   await move("#cursor", 32);
+  assert.equal(await scrubY(), startY);
+  assert.equal(await read("#reply-tail"), "It is located in the south of France, on the banks of the");
   assert.equal((await read("#reply-a")).replace("third", "second"), await read("#reply-b"));
   await click("#advance");
   assert.equal(await read("#choice"), ".");
@@ -67,10 +71,19 @@ async function check(browser) {
   assert.match(await read("#wait-result"), /74\.0.*136\.3/);
   await click("#order-options [value='1']");
   assert.equal(await read("#ending mark"), "the");
+  await move("#lane", 31);
+  assert.match(await read("#lane-indices"), /124, 125, 126, 127/);
+  assert.equal(await page.locator("#products .contiguous").count(), 4);
+  await click("#order-options [value='0']");
+  assert.match(await read("#lane-indices"), /31, 63, 95, 127/);
+  assert.equal(await page.locator("#split-strip .changed").count(), 1);
+  assert.equal(await page.locator("#sum-strip .changed").count(), 24);
   await click("#paris a[href='#reordered']");
   await move("#fixed-call", 20);
   assert.match(await read("#fixed-result"), /151,157.*both chose ID 11/);
 
+  await visit("builds", "#builds");
+  assert.equal(await page.locator(".builds tbody tr").count(), 10);
   await visit("experiments", "#experiments");
   await click("#experiments h2 a[href='#arithmetic']");
   await visible("#duplicates");
@@ -143,6 +156,16 @@ async function check(browser) {
   await click(".mast [href^='#view=token']");
   await visible("#detail-view");
   assert.match(page.url(), /route=direct.*component=tokenizer.*chapter=conversation/);
+
+  await click("#inspector [data-source] >> nth=0");
+  await visible("#source-dialog");
+  assert.match(await read("#source-location"), /Snapshot.*lines/);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({width:390,height:820});
+  await click("#open-inspector");
+  await visible("#inspector.mobile-open");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#inspector").isVisible(), false);
 
   const pages = await page.locator("[data-page]").evaluateAll(items => items.map(item => item.id));
   for (const width of [320, 390, 640, 768, 1024, 1360]) {

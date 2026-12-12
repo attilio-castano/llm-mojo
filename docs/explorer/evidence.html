@@ -7,15 +7,15 @@
 
   <nav class="contents" aria-label="Evidence index">
     <a href="#recording">Five tokens</a><a href="#dispatch">Two paths</a><a href="#bounds">192 choices</a>
-    <a href="#costs">Timing</a><a href="#gaps">Scheduling</a><a href="#max">MAX</a><a href="#reordered">Order of addition</a>
+    <a href="#costs">Timing</a><a href="#gaps">Scheduling</a><a href="#max">MAX</a><a href="#reordered">Order of addition</a><a href="#builds">Builds</a>
   </nav>
   <section id="recording">
     <div class="prose">
       <p class="eyeline">Fig. 1 · Free generation</p>
       <h2>What changed between the two runs?</h2>
-      <p>One native executable, one checkpoint of Qwen2.5-0.5B-Instruct, one Apple M4 Pro GPU running Metal. The generation study fed the same plain text in one call or in chunks of at most four tokens. No chat template, temperature or random sampling. Each run generated 32 tokens, always feeding its own last choice back in.</p>
+      <p>One native executable, one checkpoint of Qwen2.5-0.5B-Instruct, one Apple M4 Pro GPU running Metal. The recording used Mojo 1.0.0 and MAX 26.5.0. The generation study fed the same plain text in one call or in chunks of at most four tokens. No chat template, temperature or random sampling. Each run generated 32 tokens, always feeding its own last choice back in.</p>
       <p>The Paris prompt has IDs 785, 6722, 315, 9625 and 374. The two replies agree at positions 1–11 and 13–32. Only position 12 differs. After that point identical choices do <em>not</em> mean identical input histories. Neither city ranking is reliable.</p>
-      <p class="sources"><a href="__STUDIES__/runtime.md#numerical-diagnosis">Study and reproduction</a><a href="__STUDIES__/runtime-generations.csv">All six replies</a><a href="#five">Replay the comparison ↑</a></p>
+      <p class="sources"><a href="__STUDIES__/runtime.md#numerical-diagnosis">Study and reproduction</a><a href="__STUDIES__/runtime-generations.csv">All six replies</a><a href="__REPO__#run-the-chat">Try this on the current engine ↗</a><a href="#five">Replay the comparison ↑</a></p>
     </div>
   </section>
   <section id="dispatch">
@@ -32,7 +32,7 @@
     <div class="prose">
       <p class="eyeline">Fig. 4 · Matched histories</p>
       <h2>191 winners agree. How many could we predict?</h2>
-      <p>For each generated token, give the reference exactly the text <em>as token IDs</em> that the native engine saw. Compare all 151,936 scores. Across six runs, no pair of score vectors was identical.</p>
+      <p>Before each choice, give the reference exactly the same <em>token IDs</em> as the native engine, including everything the native run has generated so far. Compare all 151,936 scores. Across six runs, no pair of score vectors was identical.</p>
       <p>Let <i>m</i> be the reference lead over second place and <i>ε</i> the largest absolute difference between corresponding scores. In the worst case the leader loses <i>ε</i> and a rival gains <i>ε</i>. A strict lead of more than <i>2ε</i> guarantees the same winner. When that test fails, look at the actual choice.</p>
     </div>
     <figure class="plate" id="census">
@@ -64,7 +64,7 @@
     <div class="prose">
       <p class="eyeline">Fig. 5 · Native Mojo on M4 Pro / Metal</p>
       <h2>Which clock are we reading?</h2>
-      <p>A square is one compute command from the first profiled iteration after a 1,024-token prefix. The count repeats in all eight iterations. The sum of their GPU durations measures active work. The CPU can submit new commands while earlier commands run.</p>
+      <p>These two profile campaigns used Mojo 1.0.0 and MAX 26.5.0. A square is one compute command from the first profiled iteration after a 1,024-token prefix. The count repeats in all eight iterations. The sum of their GPU durations measures active work. The CPU can submit new commands while earlier commands run.</p>
       <p>For the time to a token, use the separate unprofiled measurements. Each side of a pair has ten samples per block. Take the median in each arm, divide candidate by control within each block, then take the median of four ratios. The percentage reduction can differ from dividing two displayed times.</p>
       <p>The two campaigns had different baselines. One combined residual addition with normalization, changed buffer ownership and moved winner selection to the GPU. The other changed how threads shared projections. Each candidate was compared with its own control.</p>
       <p class="sources"><a href="__STUDIES__/residual-norm.md">Fewer commands</a><a href="__STUDIES__/projection-arrangements.md">Projection layouts</a><a href="__STUDIES__/projection-scheduling.md">Advancing-context follow-up</a><a href="#faster">Back to the commands ↑</a></p>
@@ -75,7 +75,7 @@
       <p class="eyeline">Fig. 6 · Native serving on M4 Pro / Metal</p>
       <h2>When did a token become available?</h2>
       <p>All eight requests arrive together at the engine. Each has 1,024 initial tokens and a 64-token suffix, and produces 16 tokens. The full-reuse case has the initial 1,024 tokens cached for all eight. The scheduler can run part of another prompt alongside a decode step. Each token gets the time of the step that emitted it.</p>
-      <p>The ticks show one recorded block, number 0, from the 40-block cache study at <code>75dbfde</code>. Timing starts with the measured batch. It excludes the preceding cache setup, networking and rendering. The cache uses 32 positions per block. The model ran reference 27 with projection 8 and synchronous Metal.</p>
+      <p>The ticks show one recorded block, number 0, from the 40-block cache study at <code>75dbfde</code>. Timing starts with the measured batch. It excludes the preceding cache setup, networking and rendering. The cache uses 32 positions per block. The model ran reference 27 with projection 8 and synchronous Metal under Mojo 1.1.0 and MAX 26.6.0.</p>
       <p>Each run gives 8 × 15 gaps between consecutive tokens of the same reply. The first token has a separate waiting time. The 95th percentile uses linear interpolation on the 120 sorted gaps. Tables show medians of four per-run statistics. The study used paired ratios and a separate noise allowance to make decisions.</p>
       <p class="sources"><a href="__STUDIES__/engine-prefix-evidence/active-prefill/README.md">Rules and full results</a><a href="__STUDIES__/engine-prefix-evidence/README.md">Prefix reuse study</a><a href="#waiting">Back to the two readers ↑</a></p>
     </div>
@@ -94,7 +94,8 @@
     <div class="prose">
       <p class="eyeline">Fig. 7 · A later native projection study</p>
       <h2>Did they answer the same question?</h2>
-      <p>Arrangement 5 assigned each lane four products spaced 32 apart. Arrangement 8 used four adjacent products. The ending of the essay decodes the recorded IDs for <code>history-1</code> in each arm. It uses the same five input tokens and four-row chunk limit as the opening. This is a separate experiment.</p>
+      <p>Arrangement 5 assigned each lane four products spaced 32 apart. Arrangement 8 used four adjacent products. The ending of the essay decodes the recorded IDs for <code>history-1</code> in each arm. It uses the same five input tokens and four-row chunk limit as the opening. This is a separate comparison at <code>3185eea</code>.</p>
+      <p>The <a href="__REPO__/blob/3185eea5cf08ec4d6a13a9b5694567ccdab31f5f/tests/fixtures/model_runtime.json#L98-L103">first prompt</a> is the Paris prompt. The <a href="__REPO__/blob/3185eea5cf08ec4d6a13a9b5694567ccdab31f5f/src/llm_mojo/validation/model.py#L692-L704">prompt loop</a> puts the four-row version second. The <a href="__REPO__/blob/3185eea5cf08ec4d6a13a9b5694567ccdab31f5f/src/llm_mojo/benchmarks/model_profile.py#L1963-L2030">diagnostic collector</a> records configuration 26, the <a href="__REPO__/blob/3185eea5cf08ec4d6a13a9b5694567ccdab31f5f/src/llm_mojo/validation/model.py#L16-L18">one-row route</a>. That gives us all 32 choices here because the prompt ends with a one-row call.</p>
       <p>For each arrangement the study compared 57 fixed-case choices and 187 generation-history choices against the reference. The first arrangement matched 56 and 186. The second matched 57 and 185. Both totals are 242. The two sets of histories need not coincide.</p>
       <p>We can also force both programs to consume exactly the same tokens after a 53-token prefix. On these 32 calls the winner changed once. Look at how little the number of unequal scores alone tells us about that decision.</p>
     </div>
@@ -106,6 +107,17 @@
     </figure>
     <div class="prose">
       <p class="sources"><a href="__STUDIES__/batch-reordered.md#model-level-diagnostics">Study</a><a href="__STUDIES__/batch-reordered.json.gz">Diagnostic records (.gz)</a><a href="#paris">Read the ending ↑</a></p>
+    </div>
+  </section>
+  <section id="builds">
+    <div class="prose">
+      <p class="eyeline">Native GPU recordings · Apple M4 Pro / Metal</p>
+      <h2>Which build ran?</h2>
+      <p>Each study used its own checkout. Open a recording to find the compressed JSON with the inputs and observations, or a revision to inspect the code at the time. CPU probes and the compiled MAX fixtures have separate references above.</p>
+      <table class="builds">
+        <thead><tr><th scope="col">Recording</th><th scope="col">Revision</th><th scope="col">Mojo / MAX</th></tr></thead>
+        <tbody>__RUN_ROWS__</tbody>
+      </table>
       <aside>To audit or reproduce a figure, start with the <a href="__REPO__/blob/main/docs/explorer/recordings.json">input manifest and checksums</a>, the <a href="__REPO__/blob/main/docs/explorer/README.md">offline build</a> and the <a href="__REPO__/blob/main/docs/experiments.md">measurement rules</a>. The <a href="#view=start">engine explorer</a> uses its own dated recordings and source excerpts.</aside>
     </div>
   </section>
