@@ -3,7 +3,7 @@ function outcome(row) {
     return row.id === row.reference ? 'match' : 'changed';
   }
   let selectedRow = 0;
-  const censusRows = paris.decisions.map((series, r) => {
+  const censusRows = generations.decisions.map((series, r) => {
     const group = document.createElement('div');
     const prompt = ['France', 'Bicycle', 'Coffee'][Math.floor(r/2)];
     const label = prompt + (r % 2 ? ' · ≤4' : ' · All');
@@ -30,13 +30,20 @@ function outcome(row) {
     selectedRow = r;
     $('decision-token').value = position;
     $('decision-number').value = position;
-    const row = paris.decisions[r][position - 1];
+    const row = generations.decisions[r][position - 1];
     censusRows.forEach(({pick, strip}, i) => {
       pick.setAttribute('aria-pressed', String(r === i));
       Array.from(strip.children).forEach((el, j) => el.classList.toggle('selected', r === i && j === position - 1));
     });
     const mode = r % 2 ? 'Up to four per call' : 'Whole prompt';
-    $('decision-case').textContent = `“${paris.prompts[Math.floor(r/2)]}” · ${mode} · Token ${position}`;
+    $('decision-case').textContent = `“${generations.prompts[Math.floor(r/2)]}” · ${mode} · Token ${position}`;
+    const tokens = generations.replies[r];
+    const piece = tokens[position - 1].trimStart();
+    $('decision-token').setAttribute('aria-valuetext', `Token ${position} of 32, “${piece}”`);
+    phrase('decision-reply', tokens, position, position - 1, outcome(row) === 'changed');
+    const rest = document.createElement('span');
+    rest.textContent = tokens.slice(position).join('');
+    $('decision-reply').append(rest);
     $('decision-lead').textContent = row.margin;
     $('decision-limit').textContent = 2 * row.error;
     $('decision-ref').textContent = row.reference;

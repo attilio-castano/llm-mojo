@@ -3,7 +3,7 @@
 (() => {
   const book = $('book');
   const F = DATA.figures;
-  const paris = F.paris;
+  const generations = F.generations;
   const number = value => value.toLocaleString('en-US');
   function choose(id, initial, show) {
     const buttons = Array.from($(id).querySelectorAll('button'));
@@ -28,7 +28,8 @@
         const mark = document.createElement('mark');
         mark.textContent = text.trimStart();
         if (accent) mark.className = 'accent';
-        target.append(' ', mark);
+        // Some pieces start in the middle of a word, such as “-w”, “he”, “eled”.
+        target.append(text.slice(0, text.length - mark.textContent.length), mark);
       }
     }
   }
@@ -45,10 +46,10 @@
     $('cursor').setAttribute('aria-valuetext', n + ' of 32 generated tokens');
     // Keep the playback bar still. Everything past the period at 18 is shared.
     const stop = Math.min(n, 18);
-    phrase('reply-a', paris.replies[0], stop, 11);
-    phrase('reply-b', paris.replies[1], stop, 11);
+    phrase('reply-a', generations.replies[0], stop, 11);
+    phrase('reply-b', generations.replies[1], stop, 11);
     $('common-tail').hidden = n <= 18;
-    $('reply-tail').textContent = paris.replies[0].slice(18,n).join('').trim();
+    $('reply-tail').textContent = generations.replies[0].slice(18,n).join('').trim();
   }
   slide('cursor', n => { pause(); showReply(n); });
   $('replay').onclick = () => {
@@ -65,11 +66,11 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   function feed(n) {
-    const text = paris.replies[0];
+    const text = generations.replies[0];
     $('context').textContent = text.slice(0, n).join('');
     $('row-count').textContent = (5 + n) + ' tokens in context';
     $('choice').textContent = text[n];
-    $('choice-id').textContent = 'Token ' + paris.decisions[0][n].id;
+    $('choice-id').textContent = 'Token ' + generations.decisions[0][n].id;
     $('advance').textContent = 'Feed “' + text[n].trim() + '” back in →';
     $('advance').disabled = n === 11;
     $('reset-pass').disabled = n === 0;
@@ -93,7 +94,7 @@
     $('cache-rows').textContent = (4 + n) + ' rows';
   });
   choose('lead-options', 0, i => {
-    const {margin, error} = paris.decisions[0][i];
+    const {margin, error} = generations.decisions[0][i];
     $('leader').style.left = (100 * margin / 1.25) + '%';
     const slack = margin - 2 * error;
     $('lead-result').textContent = slack > 0
@@ -146,7 +147,7 @@
   function differences(id, [a,b]) {
     $(id).innerHTML = a.map((token, i) => token === b[i] ? '<i></i>' : '<i class="changed"></i>').join('');
   }
-  differences('split-strip', paris.replies);
+  differences('split-strip', generations.replies.slice(0, 2));
   differences('sum-strip', F.order.replies);
 
   __EXPERIMENTS_SCRIPT__

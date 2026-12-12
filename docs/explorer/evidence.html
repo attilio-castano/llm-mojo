@@ -43,8 +43,9 @@
       </div>
       <div id="decisions" class="decision-grid"></div>
       <div class="controls live"><label for="decision-token">Position</label><input id="decision-token" type="range" min="1" max="32" value="12"><output id="decision-number" for="decision-token">12</output></div>
+      <p class="result" id="decision-case">“The capital of France is” · Whole prompt · Token 12</p>
+      <p id="decision-reply">Paris. It is the largest city in Europe and the <mark class="accent">third</mark><span> largest city in the world. It is located in the south of France, on the banks of the</span></p>
       <div id="decision-detail" aria-live="polite">
-        <p class="result" id="decision-case">“The capital of France is” · Whole prompt · Token 12</p>
         <dl class="metrics">
           <div><dt>Lead <i>m</i></dt><dd id="decision-lead">0</dd></div>
           <div><dt>2<i>ε</i></dt><dd id="decision-limit">0.5</dd></div>
@@ -53,11 +54,12 @@
         </dl>
         <p class="result" id="decision-status">Different winner. The reference scores tied.</p>
       </div>
-      <figcaption>Each row is one generation. Each square is one prediction, starting with the last row of the prompt. <span class="interactive-hint">Select a square, or choose a row and move the slider.</span> This bound uses the error measured for that position. It says nothing about the next one.</figcaption>
+      <figcaption>Each row is one generation. Each square is one prediction, starting with the last row of the prompt. <span class="interactive-hint">Select a square or move the slider. The highlight marks the chosen token in the native reply. The lighter text comes later.</span> This bound uses the error measured for that position. It says nothing about the next one.</figcaption>
     </figure>
     <div class="prose">
+      <p>In the bicycle reply, the model spells out “two-wheeled” over four tokens. Move from position 5 to 8 to see where it splits the word. Then try the Italian prompt. It asks for a short sentence about coffee. Both schedules produced 32 cups in a row. The reference agreed every time. Two programs can agree perfectly and still fail to answer the question.</p>
       <p>The reference used Hugging Face Transformers 4.43.1 with Torch 2.4.0, one CPU thread, BF16 stored boundaries and the study’s FP32 attention wrapper. The native diagnostic pass reproduced all 192 original choices. Comparing independently generated sequences instead, five of six native runs matched the reference all the way through.</p>
-      <p class="sources"><a href="__STUDIES__/runtime-predictions.csv">Prediction records</a><a href="__STUDIES__/runtime-history-diagnostics.json.gz">History diagnostics (.gz)</a><a href="__REPO__/blob/main/docs/explorer/figures.py">How the counts are computed</a><a href="#margin">Back to the three leads ↑</a></p>
+      <p class="sources"><a href="__STUDIES__/runtime-generations.csv">Six replies</a><a href="__STUDIES__/runtime-predictions.csv">Prediction records</a><a href="__STUDIES__/runtime-history-diagnostics.json.gz">History diagnostics (.gz)</a><a href="__REPO__/blob/main/docs/explorer/figures.py">How the counts are computed</a><a href="#margin">Back to the three leads ↑</a></p>
     </div>
   </section>
   <section id="costs">

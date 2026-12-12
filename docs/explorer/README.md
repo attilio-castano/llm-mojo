@@ -17,8 +17,9 @@ Links to full studies and source on GitHub require a connection.
   [memory](https://attilio-castano.github.io/llm-mojo/#memory) and
   [scheduling](https://attilio-castano.github.io/llm-mojo/#scheduling).
 - [Evidence](https://attilio-castano.github.io/llm-mojo/#evidence) explains the
-  measurements, including the [192 decisions](https://attilio-castano.github.io/llm-mojo/#bounds)
-  and the [two MAX comparisons](https://attilio-castano.github.io/llm-mojo/#max).
+  [two MAX comparisons](https://attilio-castano.github.io/llm-mojo/#max) and the
+  [192 decisions](https://attilio-castano.github.io/llm-mojo/#bounds). Select a
+  decision to see the highlighted token in its original reply.
   The [build table](https://attilio-castano.github.io/llm-mojo/#builds) links ten
   GPU recordings to their source revisions. The builder checks the recorded
   hardware and uses the compiler and runtime versions from each archive.
@@ -47,7 +48,7 @@ The source revision shown in the original engine belongs to that view.
 
 | Figure | Inputs and comparison |
 | --- | --- |
-| Opening and score margins | [Six generations](../../studies/model_generation/runtime.md#numerical-diagnosis) at `3834fd8`, three prompts each sent whole and in chunks of up to four. The diagnostic history digest must match. Count the final prompt endpoint and 31 decode endpoints per run. Compare each to the reference on that run’s history. |
+| Opening and score margins | [Six generations](../../studies/model_generation/runtime.md#numerical-diagnosis) at `3834fd8`, three prompts each sent whole and in chunks of up to four. The diagnostic history digest must match. The decoded IDs must recover every byte of all six continuations. Count the final prompt endpoint and 31 decode endpoints per run. Compare each to the reference on that run’s history. |
 | Arithmetic | [Copied queries](../../studies/model_generation/backend.md), [exact rational sums](../../studies/model_generation/consistency.md) and [layer costs](../../studies/decoder_layer/policies.md) come from separate tests. The reference probe uses a CPU. The one-layer policy comparison uses Metal. |
 | Execution | Eight profiled iterations after 1,024 cached positions. The [fusion study](../../studies/model_generation/residual-norm.md) reports mean active time and the [projection study](../../studies/model_generation/projection-arrangements.md) uses medians. Complete-token latencies use separate, untraced blocks. The [advancing comparison](../../studies/model_generation/projection-scheduling.md) uses 64 samples per arm per block. |
 | Memory | Slot-major layouts for 64 sequences in the [first screen](../../studies/model_generation/paged-kv.md) and [rerun](../../studies/model_generation/paged-kv-loop.md). [Prefix reuse](../../studies/model_generation/engine-prefix-evidence/README.md) is measured separately with eight requests and 384 blocks. |

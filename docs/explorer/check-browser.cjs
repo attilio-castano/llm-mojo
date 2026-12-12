@@ -62,8 +62,17 @@ async function check(browser) {
   await visible("#census");
   assert.equal(await page.locator("#decisions i").count(), 192);
   assert.equal(await page.locator("#decisions .changed").count(), 1);
+  assert.equal(await read("#decision-reply mark"), "third");
   await click("#decisions>div:nth-child(2) button");
   assert.equal(await read("#decision-id"), "2086");
+  assert.equal(await read("#decision-reply mark"), "second");
+  await click("#decisions>div:nth-child(3) i:nth-child(7)");
+  assert.equal(await read("#decision-reply mark"), "he");
+  assert.match(await read("#decision-reply"), /two-wheeled vehicle/);
+  await click("#decisions>div:nth-child(5) button");
+  await move("#decision-token", 32);
+  assert.equal(await read("#decision-reply"), "☕".repeat(32));
+  assert.equal(await read("#decision-reply mark"), "☕");
   await page.goBack();
   await visible("#margin");
   assert.ok(Math.abs(before - await page.evaluate(() => scrollY)) < 3, "Return to the same paragraph");

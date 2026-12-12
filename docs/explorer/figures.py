@@ -10,7 +10,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def paris(generation, diagnostics, generation_hash, decode):
+def generations(generation, diagnostics, generation_hash, decode):
     """Compare only calls that select a generated token, including the end of prefill."""
     cases = diagnostics['specification']['cases']
     runs = generation['records']
@@ -53,8 +53,12 @@ def paris(generation, diagnostics, generation_hash, decode):
     calls = [[(int(e['index']), int(e['value'])) for e in r['events'] if e['event'] == 'configuration']
              for r in (a, b)]
     require(calls == [[(0, 0)], [(0, 0), (4, 0)]], 'prompt configuration changed')
-    texts = [decode(r['tokens']) for r in (a, b)]
-    require([''.join(t) for t in texts] == [a['text'], b['text']], 'recorded text mismatch')
+    for whole, split in zip(runs[::2], runs[1::2]):
+        require((whole['chunk_rows'], split['chunk_rows']) == (0, 4)
+                and whole['prompt'] == split['prompt'] and whole['prompt_ids'] == split['prompt_ids'],
+                'generation pair has different prompts or schedules')
+    texts = [decode(r['tokens']) for r in runs]
+    require([''.join(t) for t in texts] == [r['text'] for r in runs], 'recorded text mismatch')
     return dict(prompt=decode(a['prompt_ids']), ids=a['prompt_ids'], replies=texts,
                 decisions=decisions, counts=counts, prompts=[r['prompt'] for r in runs[::2]])
 
@@ -252,8 +256,8 @@ def derive(manifest, load, accepted, rejected):
     def decode(ids):
         return [bytes.fromhex(manifest['tokenizer']['pieces'][str(i)]).decode() for i in ids]
     # Load the larger serving archives separately. Only the figures travel to the browser.
-    return dict(paris=paris(load('generation'), load('history'),
-                            manifest['assets']['generation']['uncompressedSha256'], decode),
+    history_source = manifest['assets']['generation']['uncompressedSha256']
+    return dict(generations=generations(load('generation'), load('history'), history_source, decode),
                 order=projections(load('reordered'), decode),
                 arithmetic=arithmetic(load('geometry'), load('rounding')),
                 policies=policies(load('policies')), advancing=advancing(load('advancing')),

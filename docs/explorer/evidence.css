@@ -13,9 +13,13 @@
 #book .decision-grid>div>div {display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
 #book .decision-grid i {height:30px;cursor:pointer}
 #book .decision-grid i:hover, #book .decision-grid i.selected {outline:2px solid var(--ink);outline-offset:1px}
+#book .decision-grid i.selected {box-shadow:inset 0 0 0 1px var(--panel)}
 #book .bound {background:var(--green)}
 #book .match {background:var(--panel);border:1px solid var(--green)}
 #book .changed {background:repeating-linear-gradient(-45deg,var(--rust) 0 4px,#ffd7b8 4px 6px)}
+#book #decision-reply {max-width:580px;margin:12px auto 0;font:21px/1.5 var(--serif);text-align:center;text-wrap:balance}
+/* Opacity also fades full-color tokens such as the coffee cup. */
+#book #decision-reply span {opacity:.74}
 #book .metrics {display:flex;flex-wrap:wrap;gap:22px 10px;margin:26px 0;text-align:center}
 #book .metrics div {flex:1 1 20%}
 #book .metrics dt {color:var(--muted);font-size:14px}
@@ -25,6 +29,7 @@
 #book .pair-bars i.selected {outline:2px solid var(--ink);outline-offset:2px}
 #book:not(.ready) :is(.pair-bars,.interactive-hint,.tiles,.tracks,.decision-grid) {display:none}
 @media(max-width:700px) {
+  #book #decision-reply {font-size:18px}
   #book .metrics div {flex-basis:40%}
   #book .decision-grid>div {grid-template-columns:82px 1fr;gap:8px}
   #book .decision-grid button {font-size:12px;padding:4px 1px}

@@ -181,22 +181,22 @@ class ExplorerEvidenceTests(unittest.TestCase):
 
     def test_opening_figure_has_the_recorded_text_without_scripts(self):
         source = (ROOT / EXPLORER / 'essay.html').read_text()
-        paris = self.data['figures']['paris']
-        for side, words in zip('ab', paris['replies']):
+        generations = self.data['figures']['generations']
+        for side, words in zip('ab', generations['replies']):
             excerpt = re.search(fr'<p id="reply-{side}">(.+?)</p>', source)[1]
             self.assertEqual(re.sub('<[^>]+>', '', excerpt), ''.join(words[:18]).strip())
             self.assertIn('<mark>' + words[11].strip() + '</mark>', excerpt)
         self.assertEqual(re.findall(r'<span>(\w+)<small>(\d+)</small></span>', source),
-                         [(t.strip(), str(i)) for t, i in zip(paris['prompt'], paris['ids'])])
+                         [(t.strip(), str(i)) for t, i in zip(generations['prompt'], generations['ids'])])
 
     def test_readme_illustration_matches_both_recordings(self):
-        paris = self.data['figures']['paris']
+        generations = self.data['figures']['generations']
         drawing = ElementTree.parse(ROOT / EXPLORER / 'twelfth-token.svg')
         words = [el.text for el in drawing.iter('{http://www.w3.org/2000/svg}text')]
-        self.assertEqual(' '.join(words[:5]), paris['prompts'][0])
+        self.assertEqual(' '.join(words[:5]), generations['prompts'][0])
         self.assertEqual(words[5:7], ['FIVE TOGETHER', 'FOUR, THEN ONE'])
         self.assertEqual(len(words), 15)
-        for i, reply in enumerate(paris['replies']):
+        for i, reply in enumerate(generations['replies'][:2]):
             self.assertEqual(' '.join(words[7+4*i:11+4*i]), ''.join(reply[:18]).strip())
 
     def test_check_rejects_stale_html_without_overwriting_it(self):
@@ -366,10 +366,23 @@ class ExplorerEvidenceTests(unittest.TestCase):
                                  f'{self.manifest["repository"]}/blob/{record["revision"]}/{path}'
                                  f'#L{record["startLine"]}')
 
+    def test_evidence_decodes_all_six_recorded_continuations(self):
+        f = self.data["figures"]["generations"]
+        with (ROOT / "studies/model_generation/runtime-generations.csv").open() as source:
+            rows = list(csv.DictReader(source))
+        self.assertEqual([r["text"] for r in rows], ["".join(tokens) for tokens in f["replies"]])
+        self.assertEqual([r["prompt"] for r in rows], [p for p in f["prompts"] for _ in range(2)])
+        self.assertEqual(f["replies"][2][4:8], [" two", "-w", "he", "eled"])
+        self.assertEqual(f["replies"][4], ["☕"] * 32)
+        self.assertEqual(f["replies"][4], f["replies"][5])
+        source = (ROOT / EXPLORER / "evidence.html").read_text()
+        fallback = re.search(r'<p id="decision-reply">(.+?)</p>', source)[1]
+        self.assertEqual(re.sub("<[^>]+>", "", fallback), rows[0]["text"].strip())
+
     def test_twelfth_token_and_same_history_bound(self):
-        f = self.data["figures"]["paris"]
+        f = self.data["figures"]["generations"]
         self.assertEqual("".join(f["prompt"]), "The capital of France is")
-        self.assertEqual([tokens[11] for tokens in f["replies"]], [" third", " second"])
+        self.assertEqual([tokens[11] for tokens in f["replies"][:2]], [" third", " second"])
         # The CSV also contains intermediate prompt chunks. Keep the last
         # 32 scheduled endpoints per history, including its first prediction.
         histories = defaultdict(list)
