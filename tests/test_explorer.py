@@ -6,6 +6,7 @@ run a model, compile Mojo, or turn a browser illustration into compiler evidence
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 import copy
+import csv
 import gzip
 import hashlib
 from html.parser import HTMLParser
@@ -299,6 +300,51 @@ class ExplorerEvidenceTests(unittest.TestCase):
                 self.assertEqual(record["url"],
                                  f'{self.manifest["repository"]}/blob/{record["revision"]}/{path}'
                                  f'#L{record["startLine"]}')
+
+    def test_twelfth_token_and_same_history_bound(self):
+        f = self.data["figures"]["paris"]
+        self.assertEqual("".join(f["prompt"]), "The capital of France is")
+        self.assertEqual([tokens[11] for tokens in f["replies"]], [" third", " second"])
+        # The CSV also contains intermediate prompt chunks. Keep the last
+        # 32 scheduled endpoints per history, including its first prediction.
+        histories = defaultdict(list)
+        with (ROOT / "studies/model_generation/runtime-predictions.csv").open() as source:
+            for r in csv.DictReader(source):
+                if (r["run"], r["mode"], r["comparison"]) == (
+                    "generation-history", "scheduled", "hf_same_history"
+                ):
+                    histories[r["case"]].append(dict(id=int(r["token"]), reference=int(r["reference_token"]),
+                                                      margin=float(r["reference_margin"]), error=float(r["max_abs"])))
+        expected = [histories[f"history-{i}"][-32:] for i in range(6)]
+        self.assertEqual(f["decisions"], expected)
+        self.assertEqual(f["counts"], dict(bound=154, match=37, changed=1))
+        self.assertEqual([expected[0][i]["margin"] for i in (0, 4, 11)], [.75, .5, 0])
+        self.assertTrue(all(expected[0][i]["error"] == .25 for i in (0, 4, 11)))
+
+    def test_fixed_input_and_free_continuations_stay_separate(self):
+        order = self.data["figures"]["order"]
+        a, b = order["replies"]
+        self.assertEqual([i for i in range(32) if a[i] != b[i]], list(range(8, 32)))
+        self.assertEqual("".join(b[8:12]), " the world by population")
+        self.assertEqual([c["call"] for c in order["fixed"] if c["before"] != c["after"]], [22])
+        self.assertEqual([order["fixed"][i]["differing"] for i in (19, 21)], [151157, 134752])
+
+    def test_measured_figures_match_the_published_studies(self):
+        f = self.data["figures"]
+        self.assertEqual(f["arithmetic"]["probes"][2][5]["rows"], [4])
+        self.assertEqual(Counter(r["nearer"] for r in f["arithmetic"]["sums"]), dict(native=5, upstream=5))
+        self.assertEqual([c["commands"] for c in f["profile"]["fusion"]], [314, 266, 293, 245])
+        self.assertEqual([round(c["active"], 3) for c in f["profile"]["fusion"]],
+                         [7.572, 7.496, 7.623, 7.445])
+        self.assertEqual([round(c["projections"], 3) for c in f["profile"]["widths"]], [6.322, 4.957])
+        self.assertEqual([round(x, 6) for x in f["reuse"][8]], [.108679, .191188])
+        full, half = f["schedule"][8], f["schedule"][4]
+        caps = (0, 32, 16)
+        self.assertEqual([round(full[c]["p95"], 2) for c in caps], [54.42, 31.60, 19.99])
+        self.assertEqual([round(half[c]["worst"], 2) for c in caps], [55.41, 32.23, 21.45])
+        self.assertEqual([half[c]["mixed"] for c in caps], [3, 6, 12])
+        self.assertEqual([round(full[c]["timing"][0][1], 1) for c in caps], [107.7, 87.9, 74.0])
+        self.assertEqual([round(full[c]["timing"][1][0], 1) for c in caps], [107.7, 120.8, 136.3])
 
     def test_chat_uses_one_recorded_turn_and_preserves_pending_token(self):
         archive = self.archives["residualNorm"]

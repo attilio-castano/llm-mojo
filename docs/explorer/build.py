@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
+import csv
 import gzip
 import hashlib
 import json
@@ -16,6 +17,11 @@ from pathlib import Path
 import re
 import statistics
 import sys
+
+if __name__ == "__main__":
+    import figures
+else:
+    from docs.explorer import figures
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = Path('docs/explorer')
@@ -50,6 +56,8 @@ def load_asset(root, manifest, name):
                     and receipt['uncompressed_sha256'] == spec['uncompressedSha256'],
                     f"historical archive manifest mismatch: {spec['hashManifest']}")
         raw = expanded
+    if path.suffix == ".csv":
+        return list(csv.DictReader(raw.decode().splitlines()))
     return json.loads(raw)
 
 
@@ -469,7 +477,8 @@ def build_data(root=ROOT):
     recorded = load_recorded_sources(root, manifest, receipt)
     sources = source_records(root, manifest, recorded)
     # Verify every declared asset, including report summaries and original hash manifests.
-    assets = {name: load_asset(root, manifest, name) for name in manifest['assets']}
+    assets = {name: load_asset(root, manifest, name) for name, spec in manifest['assets'].items()
+              if not spec.get('figure')}
     tokenizer = manifest['tokenizer']
     require(digest(json.dumps(tokenizer['pieces'], sort_keys=True, separators=(',', ':')).encode())
             == tokenizer['subsetSha256'], 'tokenizer subset checksum mismatch')
@@ -480,6 +489,8 @@ def build_data(root=ROOT):
                           device='Apple M4 Pro / Metal', recordedToolchain='Mojo 1.0.0 / MAX 26.5.0',
                           generatedFrom='Pinned recorded archives; no live inference in this page',
                           sourceRepository=manifest['repository']), sources=sources,
+                figures=figures.derive(manifest, lambda name: load_asset(root, manifest, name),
+                                       accepted, rejected),
                 chat=chat_data(accepted, manifest), serving=serving_data(assets['engineOffline'], manifest),
                 studies=study_data(accepted, rejected, assets['residualNormSummary'],
                                    assets['projectionArrangementsSummary'], manifest), proof=proof)

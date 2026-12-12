@@ -1,0 +1,179 @@
+"""Select observations for The twelfth token. Never invoke a model or read local weights."""
+from collections import Counter
+from fractions import Fraction
+import json
+from statistics import mean, median, quantiles
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def paris(generation, diagnostics, generation_hash, decode):
+    """Compare only calls that select a generated token, including the end of prefill."""
+    cases = diagnostics['specification']['cases']
+    runs = generation['records']
+    require(len(runs) == len(cases) == 6
+            and diagnostics['specification']['history_source_sha256'] == generation_hash,
+            'diagnostics belong to a different generation')
+    decisions = []
+    for run, case in zip(runs, cases):
+        prompt = run['prompt_ids']
+        require(case['ids'] == prompt + run['tokens'][:-1], 'diagnostic history changed')
+        rows = sorted((x for x in diagnostics['diagnostics']
+                       if x['case'] == case['name'] and x['mode'] == 'scheduled'
+                       and x['stage'] == 'logits' and x['comparison'] == 'hf_same_history'
+                       and x['start'] + x['rows'] >= len(prompt)), key=lambda x: x['call'])
+        require([x['start'] + x['rows'] - len(prompt) for x in rows] == list(range(32))
+                and [x['token'] for x in rows] == run['tokens'], 'prediction endpoints disagree')
+        decisions.append([dict(id=x['token'], reference=x['reference_token'],
+                               margin=x['reference_margin'], error=x['max_abs']) for x in rows])
+        require(not any(x['exact'] for x in rows), 'score equality count changed')
+    counts = Counter()
+    for series in decisions:
+        for x in series:
+            if x['margin'] > 2 * x['error']:
+                require(x['id'] == x['reference'], 'inconsistent winner bound')
+                counts['bound'] += 1
+            else:
+                counts['match' if x['id'] == x['reference'] else 'changed'] += 1
+    require(counts == dict(bound=154, match=37, changed=1), 'margin census changed')
+    a, b = runs[:2]
+    require(a['prompt_ids'] == b['prompt_ids'] == [785, 6722, 315, 9625, 374]
+            and [a['chunk_rows'], b['chunk_rows']] == [0, 4]
+            and [i for i, (x, y) in enumerate(zip(a['tokens'], b['tokens'])) if x != y] == [11],
+            'opening comparison changed')
+    texts = [decode(r['tokens']) for r in (a, b)]
+    require([''.join(t) for t in texts] == [a['text'], b['text']], 'recorded text mismatch')
+    return dict(prompt=decode(a['prompt_ids']), ids=a['prompt_ids'], replies=texts,
+                decisions=decisions, counts=counts, prompts=[r['prompt'] for r in runs[::2]])
+
+
+def projections(archive, decode):
+    diag = archive['diagnostics']
+    replies = []
+    for arm in ['5', '8']:
+        choices = diag['hf'][arm]['choices']
+        # history-1 = prompt 0, chunk size 4. Its one-row prefill tail is call 1.
+        rows = [x for x in choices if x['source'] == 'history' and x['case'] == 'history-1']
+        require([x['call'] for x in rows] == list(range(1, 33)) and len(choices) == 244
+                and sum(x['token'] == x['reference_token'] for x in choices) == 242,
+                'projection comparison changed')
+        replies.append(decode([x['token'] for x in rows]))
+    require(replies[0][:8] == replies[1][:8] and
+            [t[8] for t in replies] == [' Europe', ' the'], 'unexpected ninth token')
+    calls = diag['decode_comparison']['calls']
+    return dict(replies=replies, fixed=[
+        dict(call=x['call'], differing=round(x['logits']['differing'] * 151936),
+             before=x['reference_token'], after=x['candidate_token']) for x in calls])
+
+
+def arithmetic(geometry, rounding):
+    probes = {k: {} for k in (2, 6, 7)}
+    for row in geometry:
+        if row['length'] == '15':
+            probes[int(row['keys'])][int(row['query_rows'])] = dict(
+                rows=json.loads(row['different_rows']), delta=float(row['all_rows_max_abs']))
+    require(all(set(v) == set(range(1, 9)) for v in probes.values()), 'incomplete dispatch grid')
+    sums = []
+    for r in rounding:
+        exact = Fraction(int(r['exact_numerator']), int(r['exact_denominator']))
+        native, hf = Fraction(r['native']), Fraction(r['upstream'])
+        nearer = 'native' if abs(exact - native) < abs(exact - hf) else 'upstream'
+        require(nearer == r['closer_to_exact'], 'rounding diagnosis changed')
+        sums.append(dict(layer=int(r['layer']), stage=r['stage'], index=int(r['coordinate']),
+                         exact=r['exact_sum'], native=r['native'], hf=r['upstream'],
+                         midpoint=float((native + hf) / 2), nearer=nearer))
+    return dict(probes=probes, sums=sums)
+
+
+def profiles(accepted, rejected):
+    """Compute command count and active durations from the separate 1,024-token traces."""
+    def profile(capture, aggregate):
+        steps = [[] for _ in range(8)]
+        for x in capture['samples']:
+            if x['kind'] == 'compute':
+                steps[x['iteration']].append(x)
+        count = capture['provenance']['dispatches_per_iteration']
+        require(capture['prefix'] == 1024 and all(len(s) == count for s in steps),
+                'unexpected profile dimensions')
+        def duration(s, projections=False):
+            return sum(x['duration_ns'] for x in s
+                       if not projections or x['stage'].endswith(' projection'))
+        return dict(commands=count, active=aggregate(duration(s) for s in steps) / 1e6,
+                    projections=aggregate(duration(s, True) for s in steps) / 1e6,
+                    stages=[x['stage'] for x in steps[0]])
+    return dict(fusion=[profile(c, mean) for c in accepted['captures']],
+                widths=[profile(c, median) for c in rejected['captures'][:2]])
+
+
+def measures(archive, matches, blocks):
+    cell_id = f'prefix-1024-reuse-{matches}-blocks-{blocks}'
+    cell = next(c for c in archive['cells'] if c['cell_id'] == cell_id)
+    histories = set()
+    for run in cell['runs']:
+        if run['calibration']:
+            continue
+        parsed = run['parsed']
+        phase = parsed['phases']['measure']
+        events = [e for e in phase['events'] if e['kind'] == 'token']
+        requests = [[e for e in events if e['request_id'] == n] for n in range(8)]
+        require(parsed['device'] == 'Apple M4 Pro/metal' and len(events) == 128
+                and all(len(series) == 16 for series in requests), 'invalid serving recording')
+        histories.add(tuple(tuple(e['token_id'] for e in series) for series in requests))
+        reused = sum(hit['cached_tokens'] for hit in phase['hits'])
+        rows = sum(step['total_tokens'] for step in phase['steps'])
+        require(len(histories) == 1 and reused == (matches * 1024 if run['cache'] == 'enabled' else 0)
+                and rows + reused == 8824, 'different histories or work in paired comparison')
+        yield run, phase, requests
+
+
+def reuse(archive):
+    results = {}
+    for matches in (0, 4, 8):
+        times = {}
+        for run, phase, _ in measures(archive, matches, 384):
+            span = run['parsed']['phase_times']
+            times[run['block'], run['cache']] = (phase['drained']['elapsed_ns'],
+                                                  span['measure']['end_ns'] - span['seed']['begin_ns'])
+        results[matches] = [median(times[i, 'enabled'][k] / times[i, 'disabled'][k]
+                                   for i in range(4)) for k in (0, 1)]
+    return results
+
+
+def scheduling(archive):
+    results = {}
+    for matches in (4, 8):
+        groups = {0: {}, 16: {}, 32: {}}
+        for run, phase, requests in measures(archive, matches, 40):
+            steps = {s['step_id']: s for s in phase['steps']}
+            gaps = []
+            mixed = 0
+            for series in requests:
+                for a, b in zip(series, series[1:]):
+                    gaps.append((b['emitted_ns'] - a['emitted_ns']) / 1e6)
+                    mixed += steps[b['step_id']]['prefill_tokens'] > 0
+            groups[run['active_prefill_cap']][run['block']] = dict(
+                timing=[[round(e['emitted_ns'] / 1e6, 4) for e in series] for series in requests],
+                mixed=mixed, steps=len(steps), over50=sum(x > 50 for x in gaps),
+                p95=quantiles(gaps, n=100, method='inclusive')[94], worst=max(gaps),
+                completion=phase['drained']['elapsed_ns'] / 1e6)
+        results[matches] = {}
+        for cap, runs in groups.items():
+            require(set(runs) == set(range(4)), 'incomplete scheduler comparison')
+            stats = {k: median(r[k] for r in runs.values()) for k in runs[0] if k != 'timing'}
+            results[matches][cap] = dict(stats, timing=runs[0]['timing'])
+    return results
+
+
+def derive(manifest, load, accepted, rejected):
+    def decode(ids):
+        return [bytes.fromhex(manifest['tokenizer']['pieces'][str(i)]).decode() for i in ids]
+    # Load the larger serving archives separately. Only the figures travel to the browser.
+    return dict(paris=paris(load('generation'), load('history'),
+                            manifest['assets']['generation']['uncompressedSha256'], decode),
+                order=projections(load('reordered'), decode),
+                arithmetic=arithmetic(load('geometry'), load('rounding')),
+                profile=profiles(accepted, rejected), reuse=reuse(load('prefix')),
+                schedule=scheduling(load('caps')))

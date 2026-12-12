@@ -56,6 +56,56 @@
       "path": "studies/model_generation/engine-core-offline.json",
       "sha256": "1f269cdf38a115d6ff763959fe55bc0ebbbf7c5dc5783d7d1090b68147478ab3",
       "selection": "historical hash manifest"
+    },
+    "generation": {
+      "path": "studies/model_generation/runtime-generations.json.gz",
+      "sha256": "512e897b941ae0aa98829ec5414674dc9c8c08619d5e8fdf1a1865942486320d",
+      "selection": "Six 32-token records, including whole and split Paris prefill",
+      "figure": true,
+      "uncompressedSha256": "572d1d7abb340e902476d9a52a51d55de384f1435b33ecb929b0fc682308f346"
+    },
+    "history": {
+      "path": "studies/model_generation/runtime-history-diagnostics.json.gz",
+      "sha256": "1cdfbd8d5461d5e6c743ea752d8e2cfd419fc5ef7c99f3cbbf904314fdf74817",
+      "selection": "Scheduled logits on the native histories at generation endpoints",
+      "figure": true,
+      "uncompressedSha256": "9efd0667ba9f71c472b527306d7e0fde8db8e275a286303193c7ff53aabb5380"
+    },
+    "reordered": {
+      "path": "studies/model_generation/batch-reordered.json.gz",
+      "sha256": "51730eef019170e57ed1d4c87a69849f16e12a11a7d2c0701d4de84fa5c4dabd",
+      "selection": "Arrangements 5 and 8, history-1 and fixed-input comparisons",
+      "figure": true,
+      "uncompressedSha256": "99d736f318a06e3f0bf2d99ccd0ab6072ab5cfe4a23a2f4f4f3797b6c0e328d7",
+      "hashManifest": "studies/model_generation/batch-reordered.json"
+    },
+    "geometry": {
+      "path": "studies/model_generation/aten-dispatch.csv",
+      "sha256": "d6d7ef3719601494576f83ecc4fc3d543344f190f4d4d3b4e13abe1fe1a3a520",
+      "selection": "Length 15, 2/6/7 keys, all replicated query rows",
+      "figure": true
+    },
+    "rounding": {
+      "path": "studies/model_generation/consistency-rounding.csv",
+      "sha256": "dc9051b4d954f36507aed0bba47ac06038c434703a3fb151724eebc9727e7cc3",
+      "selection": "All ten exact dot products of identical stored operands",
+      "figure": true
+    },
+    "prefix": {
+      "path": "studies/model_generation/engine-prefix-evidence/measurements/engine-prefix.json.gz",
+      "sha256": "1cb0dc9a848adefccb25d46d0816fa9db771f751221b2925a0f03c0b462032f4",
+      "selection": "1,024-token prefix, 384 blocks, continuation and episode ratios",
+      "figure": true,
+      "uncompressedSha256": "145ffd2c03d5a7919e4ed77c6cb5ef3bb0ae0c50ff2ae90fbc028784031f5f0e",
+      "hashManifest": "studies/model_generation/engine-prefix-evidence/measurements/engine-prefix.json"
+    },
+    "caps": {
+      "path": "studies/model_generation/engine-prefix-evidence/active-prefill/measurements/engine-prefix-active.json.gz",
+      "sha256": "a2829701c982681d1b12118b704685abd0faba3e680dfef5b4ba62e2006b3c12",
+      "selection": "40 blocks, 4 or 8 matching requests, block 0 and four-block statistics",
+      "figure": true,
+      "uncompressedSha256": "adfbaab3b8c027773b53ccc3c4bec0562bd1b1b3987149ba812e7c4f7eaea6e3",
+      "hashManifest": "studies/model_generation/engine-prefix-evidence/active-prefill/measurements/engine-prefix-active.json"
     }
   },
   "sources": {
@@ -300,7 +350,7 @@
     "sourceBytes": 7031645,
     "source": "pinned tokenizer.json from local verified model store; no download",
     "derivation": "Byte-level BPE vocabulary inverse plus literal added-token bytes; only selected recorded IDs retained",
-    "subsetSha256": "e80e344ce116eca33135e2ed4fbf1bbd9ef08d00d051cafc97be48bcba5ea246",
+    "subsetSha256": "229c8ca23d48ae9241a2718868def0930489d4967df3649d08264f539dc2e91e",
     "pieces": {
       "8": "29",
       "11": "2c",
@@ -405,7 +455,24 @@
       "77091": "617373697374616e74",
       "95518": "2a2a3a",
       "151644": "3c7c696d5f73746172747c3e",
-      "151645": "3c7c696d5f656e647c3e"
+      "151645": "3c7c696d5f656e647c3e",
+      "389": "206f6e",
+      "785": "546865",
+      "1083": "20616c736f",
+      "1084": "204974",
+      "1879": "20776f726c64",
+      "2086": "207365636f6e64",
+      "3283": "2063697479",
+      "4505": "204575726f7065",
+      "4843": "207468697264",
+      "6722": "206361706974616c",
+      "7042": "20706f70756c6174696f6e",
+      "7407": "206c6f6361746564",
+      "7772": "206c617267657374",
+      "9625": "204672616e6365",
+      "9806": "20736f757468",
+      "12095": "205061726973",
+      "13959": "2062616e6b73"
     }
   },
   "sourceArchive": {
