@@ -164,7 +164,7 @@ class ExplorerEvidenceTests(unittest.TestCase):
                     self.assertIn(href[1:], page.ids)
                 else:
                     self.assertTrue(href.startswith(self.manifest['repository']), href)
-        for name in ('reader', 'evidence'):
+        for name in ('reader', 'experiments', 'evidence'):
             script = (ROOT / EXPLORER / f'{name}.js').read_text()
             for target in re.findall(r"(?:\$|choose|slide|tracks|phrase)\('([\w-]+)'", script):
                 self.assertIn(target, page.ids, name)
@@ -382,6 +382,12 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertEqual([round(c["active"], 3) for c in f["profile"]["fusion"]],
                          [7.572, 7.496, 7.623, 7.445])
         self.assertEqual([round(c["projections"], 3) for c in f["profile"]["widths"]], [6.322, 4.957])
+        self.assertEqual([round(x["ratio"], 3) for x in f["policies"][:3]], [2.389, 5.737, 5.979])
+        self.assertEqual([x["result"] for x in f["policies"][3:]], ["inconclusive"] * 2)
+        self.assertEqual([round((1-x["ratio"])*100, 2) for x in f["advancing"]], [.76, 2.53, 11.26])
+        self.assertEqual([round(x["ratio"], 3) for x in f["paging"][3968][32]], [2.807, .987, 1.010])
+        self.assertEqual([round(x[1]["reductionPct"], 2)
+                          for x in self.data["studies"]["accepted"]["variants"]], [11.69, 10.64, 24.51])
         self.assertEqual([round(x, 6) for x in f["reuse"][8]], [.108679, .191188])
         full, half = f["schedule"][8], f["schedule"][4]
         caps = (0, 32, 16)

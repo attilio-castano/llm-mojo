@@ -106,6 +106,36 @@
       "figure": true,
       "uncompressedSha256": "adfbaab3b8c027773b53ccc3c4bec0562bd1b1b3987149ba812e7c4f7eaea6e3",
       "hashManifest": "studies/model_generation/engine-prefix-evidence/active-prefill/measurements/engine-prefix-active.json"
+    },
+    "policies": {
+      "figure": true,
+      "selection": "Single hot decoder layer, full prefill and one-row decode, paired final policies",
+      "path": "studies/decoder_layer/policies_cost.csv",
+      "sha256": "17faa01deee365bd70e6a84c9a9d14fdb4171a7fa9b177ca2be967649b2d9166"
+    },
+    "advancing": {
+      "figure": true,
+      "selection": "Unobserved advancing tokens, comparison 1 at all three prefix lengths",
+      "path": "studies/model_generation/projection-scheduling.json.gz",
+      "sha256": "35d6a925524a9f80875a607dcc97930c55c230d775f2a8007590efb7dac7b811",
+      "uncompressedSha256": "579a1e559f8c206f76dc44395268d3840e9bd0072efed03214dfff912fae9eb2",
+      "hashManifest": "studies/model_generation/projection-scheduling.json"
+    },
+    "paged": {
+      "figure": true,
+      "selection": "64 sequences, slot-major 32/64/128, 3 contexts, first screen",
+      "path": "studies/model_generation/paged-kv.json.gz",
+      "sha256": "9d6349b6b423dbe488d4f08692464d126e0a86b9f32ac8ade777113d58466d03",
+      "uncompressedSha256": "03367c402d6f2628e65b39c926f934e5a07aca6e726b6c125860b28124635698",
+      "hashManifest": "studies/model_generation/paged-kv.json"
+    },
+    "loop": {
+      "figure": true,
+      "selection": "64 sequences, same layouts in the rerun and 32-slot confirmation",
+      "path": "studies/model_generation/paged-kv-loop.json.gz",
+      "sha256": "640bfc34029f6c5f6b2cd414db976df378b2c19d6c33deeb756dcbc422b7cca8",
+      "uncompressedSha256": "034262512f2fb198a4b318cb5b470c2c40b1d64436224367c0c6cb81047b0669",
+      "hashManifest": "studies/model_generation/paged-kv-loop.json"
     }
   },
   "sources": {

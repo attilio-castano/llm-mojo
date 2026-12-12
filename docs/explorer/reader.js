@@ -127,6 +127,7 @@
     phrase('ending', F.order.replies[i], i ? 19 : 18, 8, Boolean(i));
   });
 
+  __EXPERIMENTS_SCRIPT__
   __EVIDENCE_SCRIPT__
 
   // Preserve the line a reader left when returning from another chapter.

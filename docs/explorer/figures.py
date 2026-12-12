@@ -88,6 +88,70 @@ def arithmetic(geometry, rounding):
     return dict(probes=probes, sums=sums)
 
 
+def policies(rows):
+    """Use the published paired ratios, distinct from ratios of the displayed times."""
+    hot = [dict(rows=int(r['query_rows']), total=int(r['rows']), fast=float(r['control_us']),
+                deterministic=float(r['candidate_us']), ratio=float(r['ratio']), result=r['decision'])
+           for r in rows if r['layers'] == '1' and (r['query_rows'] == r['rows'] or r['query_rows'] == '1')]
+    require([(r['rows'], r['total']) for r in hot] ==
+            [(16, 16), (256, 256), (4096, 4096), (1, 256), (1, 4096)], 'unexpected layer workloads')
+    return hot
+
+
+def paired_blocks(selected, sample_count):
+    """Per-arm block medians in ms and ratios paired by block number."""
+    arms = sorted({s['arm'] for s in selected})
+    require(len(arms) == 2, 'paired timing requires two arms')
+    blocks = sorted({s['block'] for s in selected})
+    require(blocks == [0, 1, 2, 3], 'timing block missing')
+    values = []
+    for arm in arms:
+        medians = []
+        for block in blocks:
+            group = [s for s in selected if s['arm'] == arm and s['block'] == block]
+            require(sorted(s['sample'] for s in group) == list(range(sample_count)),
+                    'timing sample missing')
+            medians.append(median(s['elapsed_ns'] for s in group) / 1e6)
+        values.append(medians)
+    ratios = [b/a for a, b in zip(*values)]
+    return dict(arms=arms, ratios=ratios, control_block_ms=values[0], candidate_block_ms=values[1],
+                median_reduction=1-median(ratios))
+
+
+def latency_pair(samples, count):
+    result = paired_blocks(samples, count)
+    return dict(control=median(result['control_block_ms']), candidate=median(result['candidate_block_ms']),
+                ratio=median(result['ratios']))
+
+
+def advancing(archive):
+    timing = archive['timing']
+    result = []
+    for prefix in (64, 1024, 3968):
+        subset = [s for s in timing['samples'] if s['mode'] == 'advance' and s['prefix'] == prefix
+                  and s['comparison'] == 1]
+        require(all(not s['marks'] for s in subset), 'observed samples in advancing comparison')
+        pair = latency_pair(subset, 64)
+        published = next(s for s in timing['summary'] if s['mode'] == 'advance' and s['prefix'] == prefix)
+        require(abs(1 - pair['ratio'] - published['median_reduction']) < 1e-11,
+                'advancing-token reduction changed')
+        result.append(dict(prefix=prefix, **pair))
+    return result
+
+
+def paging(original, loop):
+    """For each layout compare with that build's own large-block control."""
+    def measurements(section, size, context):
+        return latency_pair([s for s in section['samples'] if s['sequences'] == 64
+                             and s['context'] == context and s['comparison'] == {32: 1, 64: 3, 128: 5}[size]], 10)
+    result = {}
+    for context in (64, 1024, 3968):
+        result[context] = {size: [measurements(run['timing'], size, context) for run in (original, loop)]
+                           for size in (32, 64, 128)}
+        result[context][32].append(measurements(loop['confirmation'], 32, context))
+    return result
+
+
 def profiles(accepted, rejected):
     """Compute command count and active durations from the separate 1,024-token traces."""
     def profile(capture, aggregate):
@@ -175,5 +239,7 @@ def derive(manifest, load, accepted, rejected):
                             manifest['assets']['generation']['uncompressedSha256'], decode),
                 order=projections(load('reordered'), decode),
                 arithmetic=arithmetic(load('geometry'), load('rounding')),
+                policies=policies(load('policies')), advancing=advancing(load('advancing')),
+                paging=paging(load('paged'), load('loop')),
                 profile=profiles(accepted, rejected), reuse=reuse(load('prefix')),
                 schedule=scheduling(load('caps')))

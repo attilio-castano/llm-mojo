@@ -71,6 +71,35 @@ async function check(browser) {
   await move("#fixed-call", 20);
   assert.match(await read("#fixed-result"), /151,157.*both chose ID 11/);
 
+  await visit("experiments", "#experiments");
+  await click("#experiments h2 a[href='#arithmetic']");
+  await visible("#duplicates");
+  assert.match(await read("#probe-result"), /Row 5 differs/);
+  await click("#probe-keys [value='6']");
+  await move("#query-count", 2);
+  assert.match(await read("#probe-result"), /768 products.*Rows 1, 2/);
+  await click("#sum-index [value='2']");
+  assert.match(await read("#sum-result"), /reference is closer/);
+  await click("#layer-options [value='4']");
+  assert.match(await read("#layer-result"), /inconclusive/);
+  for (const value of [0, 1, 2]) {
+    await click(`#tree-options [value='${value}']`);
+    assert.match(await read("#tree-result"), /ID 3 wins/);
+    assert.equal(await read("#comparison-steps span:last-child b"), "3");
+  }
+  await click("#tree-options [value='3']");
+  await move("#last-score", 9);
+  assert.match(await read("#tree-result"), /Rejected.*ID 3.*ID 7/);
+  await click("#tree-options [value='2']");
+  assert.match(await read("#tree-result"), /ID 7 wins/);
+  await click("#arithmetic .turn-page a[href='#execution']");
+  await click("#launch-options [value='1']");
+  assert.match(await read("#launch-count"), /266/);
+  assert.match(await read("#launch-effect"), /11\.69/);
+  await click("#history-options [value='2']");
+  assert.match(await read("#width-result"), /8\.77.*17\.71/);
+  assert.match(await read("#advance-result"), /11\.26/);
+
   await visit("view=start", "#start-title");
   await move("#reply-range", 1);
   await click("#next-reply-token");

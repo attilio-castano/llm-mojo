@@ -1,0 +1,101 @@
+<article id="arithmetic" class="reader experiment" data-page="Arithmetic" data-parent="experiments">
+  <header class="title-block">
+    <p class="folio"><a href="#experiments">Experiments</a> / 01 · Arithmetic</p>
+    <h1>One sum, <em>two answers</em></h1>
+    <p class="deck">If two programs disagree, which one got closer to the right answer?</p>
+  </header>
+
+  <div class="prose">
+    <p>Take a single attention query, a list of 64 numbers. To score a key, multiply corresponding entries and add the 64 products. Copy the query into a second row. Every multiplication still has the same two inputs. Would you expect the same score?</p>
+    <p>This first test uses the CPU reference from a 15-token Qwen input. It gives us a small, repeatable example of something that can change when we split a prompt.</p>
+  </div>
+  <figure class="plate" id="duplicates">
+    <div class="switch live" id="probe-keys" role="group" aria-label="Keys in the dot product test">
+      <button value="2">2 keys</button><button value="6">6 keys</button><button value="7">7 keys</button>
+    </div>
+    <div class="key"><span><i class="match"></i>Same as one row</span><span><i class="changed"></i>At least one score differs</span></div>
+    <div id="probe-matrix" aria-hidden="true"></div>
+    <div class="controls live"><label for="query-count">Query copies</label><input id="query-count" min="1" max="8" value="5" type="range"><output for="query-count" id="query-number">5</output></div>
+    <p id="probe-result" class="result" aria-live="polite">With two keys and five copies, only the fifth row differs.</p>
+    <figcaption>Each line is one matrix multiplication. Read across to see the results for each copy. Empty space means there was no such row. The measurements compare FP32 scores before masking or softmax, in Torch 2.4.0 on one CPU thread. <a href="__STUDIES__/aten-dispatch.csv">Source rows ↗</a></figcaption>
+  </figure>
+  <div class="prose">
+    <p>With two keys, look at five copies and seven copies. Only the last row differs. A test that always looked at the first row would report perfect agreement.</p>
+    <p>There’s a clue in the code. This build chooses a small multiplication routine below 400 products per head. With six keys, one row costs 384 products. Two cost 768. The code path changes, and so do the results.</p>
+    <p>Now try seven keys. Even one row costs 448 products. We’re on the same side of the threshold every time, yet the answers can still change. The branch explains only part of what we saw. The measurements don’t identify a particular CPU instruction.</p>
+    <p class="sources"><a href="__STUDIES__/backend.md#why-identical-dot-products-can-differ">Follow the reference implementation ↗</a><a href="#dispatch">How the native GPU path differs →</a></p>
+  </div>
+
+  <section id="rounding">
+    <div class="prose">
+      <h2>Ask the exact sum</h2>
+      <p>Here’s a harder case. In a separate full-model test the native engine failed seven numerical checks on a prompt of just <em>one token</em>. There was no way to split the prompt. The final scores passed, but some intermediate values fell outside the limits set before the run.</p>
+      <p>I replayed each operation with the reference inputs, so a difference in one layer couldn’t carry into the next. Of 645,120 stored results, ten differed. All ten came from projections, which also compute sums of products.</p>
+      <p>Each stored BF16 number is an exact fraction. We can compute each sum with integer arithmetic offline and see which output is nearer. Try the first difference, then the third.</p>
+    </div>
+    <figure class="plate">
+      <div id="sum-index" class="switch live" role="group" aria-label="Differing output">
+        <button value="0">1</button><button value="1">2</button><button value="2">3</button><button value="3">4</button><button value="4">5</button>
+        <button value="5">6</button><button value="6">7</button><button value="7">8</button><button value="8">9</button><button value="9">10</button>
+      </div>
+      <p class="indices" id="sum-location">Layer 0 · MLP down projection · Coordinate 511</p>
+      <dl class="digits">
+        <div><dt>Exact sum ≈</dt><dd id="sum-exact">−0.05065918676700676</dd></div>
+        <div><dt>Midpoint</dt><dd id="sum-middle">−0.0506591796875</dd></div>
+        <div><dt>Mojo</dt><dd id="sum-mojo">−0.05078125</dd></div>
+        <div><dt>Reference</dt><dd id="sum-hf">−0.050537109375</dd></div>
+      </dl>
+      <p id="sum-result" class="result" aria-live="polite">The sum lies about 7.08 × 10⁻⁹ below the midpoint. Mojo is closer.</p>
+      <figcaption>The two stored outputs are one BF16 step apart. Decimal sums are rounded for display. The builder compares distances as exact fractions, even when the true sum falls outside the two outputs. <a href="__STUDIES__/consistency-rounding.csv">Numerators and denominators ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>Mojo was closer five times and the reference was closer five times. All 336 local operation checks passed. Small discrepancies can grow when the next layer consumes them. The full-model failure stands.</p>
+      <p class="sources"><a href="__STUDIES__/consistency.md#the-separate-accuracy-gate-fails">The seven failures ↗</a><a href="__STUDIES__/consistency.md#identical-operand-diagnosis">How the operands were held fixed ↗</a></p>
+    </div>
+  </section>
+
+  <section id="repeatable">
+    <div class="prose">
+      <h2>What does repeatability cost?</h2>
+      <p>We can arrange for each query to see its keys in the same order every time. A modified CPU reference passed 71,250 checks of stored values across different ways of dividing the work. That result and the seven failures address different questions. A program can agree exactly with itself and still disagree with another implementation.</p>
+      <p>The GPU faces a trade. Computing several new rows together lets threads reuse the same weights. One study of a single decoder layer compared a fast policy with one that also required identical stored results across tested schedules. How much does that extra constraint cost on a prompt? What about one new token?</p>
+    </div>
+    <figure class="plate">
+      <div id="layer-options" class="switch live" role="group" aria-label="New rows and total length">
+        <button value="0">16 rows</button><button value="1">256</button><button value="2">4,096</button><button value="3">1 of 256</button><button value="4">1 of 4,096</button>
+      </div>
+      <div id="layer-latency"></div>
+      <p class="result" id="layer-result" aria-live="polite">At 256 rows the deterministic policy took 5.74× as long as Fast.</p>
+      <figcaption>One hot decoder layer on M4 Pro / Metal. Time in milliseconds. Both policies use BF16 storage. Each pair of bars shares a scale starting at zero. The study reports paired ratios separately from the displayed medians. <a href="__REPO__/blob/main/studies/decoder_layer/policies.md#independent-confirmation-and-measured-cost">Both reuse modes ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>For the three full prompts above, repeatability cost between 2.39× and 5.98× in this implementation. For one new token the measurements were inconclusive. Those timings cover a layer, and a faster implementation might satisfy the same constraint.</p>
+    </div>
+  </section>
+
+  <section id="winner">
+    <div class="prose">
+      <h2>A part we can prove</h2>
+      <p>Freeze the scores. Give each score its token ID. To combine two candidates, keep the higher score, breaking ties in favor of the lower ID. Also carry a flag that remembers if either input was invalid.</p>
+      <p>Comparing a candidate with itself changes nothing. Reordering these comparisons is harmless. Can we leave out a candidate that lost last time?</p>
+    </div>
+    <figure class="plate">
+      <div class="switch live" id="tree-options" role="group" aria-label="Reduction plan">
+        <button value="0">Sequential</button><button value="1">Balanced</button><button value="2">Reverse and repeat</button><button value="3">Omit ID 7</button>
+      </div>
+      <div id="score-candidates" aria-hidden="true"></div>
+      <div class="controls live"><label for="last-score">Score of ID 7</label><input id="last-score" type="range" min="1" max="10" value="7"><output for="last-score" id="last-number">7</output></div>
+      <div id="comparison-steps" aria-label="Input IDs and winning ID at each comparison"></div>
+      <p class="result" id="tree-result" aria-live="polite">IDs 3 and 6 tie at 8. ID 3 wins regardless of comparison order.</p>
+      <figcaption>Illustrative finite scores on four recorded eight-input plans. Each comparison shows two IDs and the winning ID. ∅ is an empty input. Try omitting ID 7 and raising its score to 9. The plan with missing input is rejected before scores are read. <a id="inspect-plan" href="#view=contract&amp;plan=reordered-repeated&amp;scenario=tie&amp;component=selection">Inspect the plan on the tie fixture ↗</a></figcaption>
+    </figure>
+    <div class="prose">
+      <p>The mathematical result covers finite, legal sequences of comparisons that include every input. The final rank, token ID and invalid flag must equal those from one pass over the inputs. The proof uses natural numbers and a model of the comparison steps.</p>
+      <p>Connecting that model to every instruction in the compiled GPU program is a separate problem. And a proof about choosing a winner from fixed scores cannot stop the scores themselves from changing.</p>
+      <p class="sources"><a href="__REPO__/blob/main/docs/finishing-record-execution.md">Exact theorem and assumptions ↗</a><a href="#bounds">Inspect all 192 choices →</a></p>
+      <nav class="turn-page" aria-label="Continue after arithmetic">
+        <a href="#lead">← Return to the essay</a><a href="#execution">02 · Execution →</a>
+      </nav>
+    </div>
+  </section>
+</article>

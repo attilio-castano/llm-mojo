@@ -227,24 +227,7 @@ def paired_contexts(record):
         comparisons = []
         for comparison in sorted({s['comparison'] for s in samples if s['prefix'] == prefix}):
             selected = [s for s in samples if s['prefix'] == prefix and s['comparison'] == comparison]
-            arms = sorted({s['arm'] for s in selected})
-            # Self pairs use two encoded arms 0 and 1, like every other comparison.
-            require(len(arms) == 2, 'paired timing requires two arms')
-            blocks = sorted({s['block'] for s in selected})
-            require(blocks == [0, 1, 2, 3], 'timing block missing')
-            values = []
-            for arm in arms:
-                medians = []
-                for block in blocks:
-                    group = [s for s in selected if s['arm'] == arm and s['block'] == block]
-                    require(len(group) == 10 and sorted(s['sample'] for s in group) == list(range(10)),
-                            'timing sample missing')
-                    medians.append(statistics.median(s['elapsed_ns'] for s in group) / 1e6)
-                values.append(medians)
-            ratios = [b/a for a, b in zip(*values)]
-            comparisons.append(dict(comparison=comparison, arms=arms, ratios=ratios,
-                                    control_block_ms=values[0], candidate_block_ms=values[1],
-                                    median_reduction=1-statistics.median(ratios)))
+            comparisons.append(dict(comparison=comparison, **figures.paired_blocks(selected, 10)))
         calibration = comparisons[0]['ratios']
         floor = max(0.05, max(abs(r-1) for r in calibration))
         for c in comparisons:
@@ -302,7 +285,10 @@ def study_data(accepted, rejected, accepted_summary, rejected_summary, manifest)
         rejected_rows.append(dict(id=i, label=labels[i], reductionsPct=[c['reductionPct'] for c in cells],
                                   qualifies=all(c['qualifies'] for c in cells), cells=cells))
     return dict(accepted=dict(title='Compose fewer launches without changing stored values',
-                             decision='Promoted', rows=accepted_rows, streamingTokensPerSecond=streaming(accepted, 3),
+                             decision='Promoted', rows=accepted_rows,
+                             variants=[[row(c, i, label) for c in a] for i, label in enumerate(
+                                 ['Residual + RMSNorm', 'Swap + GPU argmax', 'All three'], start=1)],
+                             streamingTokensPerSecond=streaming(accepted, 3),
                              commandsBefore=314, commandsAfter=245, numericalComparisons=len(accepted['timing']['numerical']),
                              mechanism='Fuse 48 residual/RMSNorm boundaries; swap 23 inter-layer owners; select the token on GPU.',
                              provenance=provenance(accepted), asset=manifest['assets']['residualNorm']['path']),
@@ -506,13 +492,14 @@ def render(root=ROOT):
         return text.replace(marker, (root / DIRECTORY / filename).read_text().strip())
 
     reader = (root / DIRECTORY / 'reader.html').read_text()
-    for name in ('essay', 'experiments', 'evidence'):
+    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'evidence'):
         reader = include(reader, f'__{name.upper()}__', name + '.html')
     reader = reader.replace('__STUDIES__', '__REPO__/blob/main/studies/model_generation')
     reader = reader.replace('__REPO__', manifest['repository'])
     script = (root / DIRECTORY / 'reader.js').read_text()
-    script = include(script, '__EVIDENCE_SCRIPT__', 'evidence.js')
-    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'evidence'))
+    for name in ('experiments', 'evidence'):
+        script = include(script, f'__{name.upper()}_SCRIPT__', name + '.js')
+    style = '\n'.join((root / DIRECTORY / f'{name}.css').read_text() for name in ('reader', 'experiments', 'evidence'))
     for marker, content in [('__READER__', reader), ('__READER_SCRIPT__', script),
                             ('__READER_STYLE__', style)]:
         require(template.count(marker) == 1, f'expected exactly one {marker} marker')
