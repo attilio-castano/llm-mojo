@@ -213,21 +213,26 @@ def scheduling(archive):
         for run, phase, requests in measures(archive, matches, 40):
             steps = {s['step_id']: s for s in phase['steps']}
             gaps = []
-            mixed = 0
+            interruptions = []
             for series in requests:
                 for a, b in zip(series, series[1:]):
                     gaps.append((b['emitted_ns'] - a['emitted_ns']) / 1e6)
-                    mixed += steps[b['step_id']]['prefill_tokens'] > 0
+                    interruptions.append(steps[b['step_id']]['prefill_tokens'] > 0)
             groups[run['active_prefill_cap']][run['block']] = dict(
                 timing=[[round(e['emitted_ns'] / 1e6, 4) for e in series] for series in requests],
-                mixed=mixed, steps=len(steps), over50=sum(x > 50 for x in gaps),
+                ordered=sorted(zip(gaps, interruptions)),
+                mixed=sum(interruptions), steps=len(steps), over50=sum(x > 50 for x in gaps),
                 p95=quantiles(gaps, n=100, method='inclusive')[94], worst=max(gaps),
                 completion=phase['drained']['elapsed_ns'] / 1e6)
         results[matches] = {}
         for cap, runs in groups.items():
             require(set(runs) == set(range(4)), 'incomplete scheduler comparison')
-            stats = {k: median(r[k] for r in runs.values()) for k in runs[0] if k != 'timing'}
-            results[matches][cap] = dict(stats, timing=runs[0]['timing'])
+            stats = {k: median(r[k] for r in runs.values()) for k in runs[0]
+                     if k not in ('timing', 'ordered')}
+            first = runs[0]
+            require(len(first['ordered']) == 120 and first['worst'] <= 60,
+                    'unexpected gap count or waits outside the figure scale')
+            results[matches][cap] = dict(stats, timing=first['timing'], ordered=first['ordered'])
     return results
 
 

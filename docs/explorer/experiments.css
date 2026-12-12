@@ -53,3 +53,55 @@
   #book .digits dt {font-size:12px}
   #book #launch-count {font-size:14px}
 }
+
+/* Allocation and lookup */
+#book #capacity .controls {border:0;padding-top:0;margin-top:0}
+#book #position-count {min-width:4em}
+#book #storage {display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:18px auto;max-width:540px}
+#book #storage i {display:block;height:13px;background:linear-gradient(to right,var(--green) var(--full),#e8e9df var(--full))}
+#book .address-map {text-align:center;max-width:520px;margin:auto}
+#book .address-map .eyeline {margin:12px auto}
+#book .address-map div:not(.eyeline) {display:grid;grid-template-columns:repeat(4,1fr)}
+#book .address-map span {border:1px solid #b4bdb4;background:var(--paper);margin-inline:4%;padding:7px 2px;font:17px var(--mono);border-radius:4px}
+#book .address-map small {display:block;font:12px var(--mono);color:inherit;margin-top:3px}
+#book .address-map span.located {background:var(--green);color:white;border-color:var(--green)}
+#book .address-map svg {display:block;width:100%;height:85px}
+#book .address-map path {stroke:#a5b8b2;stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}
+#book .address-map path.located {stroke:var(--green);stroke-width:3}
+#book #shared-readers {display:grid;gap:7px;max-width:580px;margin:24px auto}
+#book #shared-readers div {display:grid;align-items:center;grid-template-columns:20px 1024fr 79fr;gap:2px;font:13px var(--mono)}
+#book #shared-readers i {display:block;height:16px}
+#book .shared-sample {background:repeating-linear-gradient(-45deg,#9dc5b5 0 4px,var(--soft) 4px 7px)}
+#book #pool {display:grid;gap:4px;grid-template-columns:repeat(10,1fr);max-width:450px;margin:24px auto}
+#book #pool i {height:27px;display:grid;place-items:center;color:white;font:13px var(--mono)}
+#book #pool .changed {color:var(--ink);font-weight:700}
+
+/* Arrival times and ordered gaps */
+#book #streams>div {grid-template-columns:22px 1fr}
+#book #streams.compressed i {width:2px}
+#book details.timestamps {margin:18px 0}
+#book details.timestamps summary {font-size:14px;cursor:pointer;text-align:center;color:var(--green)}
+#book #emissions {font:13px/1.5 var(--mono);margin-top:15px}
+#book #emissions b {color:var(--rust)}
+#book .mixed {background:repeating-linear-gradient(135deg,var(--rust) 0 5px,#de855e 5px 7px)}
+#book .gap-plot {max-width:630px;margin:24px auto}
+#book .gap-plot>div:first-child {display:flex;font:13px var(--mono);justify-content:space-between;margin-bottom:9px}
+#book .gap-plot>div:last-child {
+  display:grid;grid-template-columns:repeat(30,1fr);height:80px;gap:3px;align-items:end;
+  position:relative;border-bottom:1px solid var(--faint);
+  background:linear-gradient(var(--faint) 1px,transparent 1px) 0 0/100% 50%
+}
+#book .gap-plot>div:last-child:before {content:"";left:78.5%;height:calc(100% + 6px);top:-3px;width:2px;position:absolute;background:var(--ink);box-shadow:0 0 0 1px var(--panel);pointer-events:none}
+#book #percentile-table table {width:min(100%,630px);margin:30px auto 20px;font:14px var(--mono);text-align:right;border-collapse:collapse}
+#book #percentile-table caption {font:500 15px var(--sans);margin-bottom:14px}
+#book #percentile-table th {font:500 14px var(--sans);color:var(--muted);text-align:right}
+#book #percentile-table th:first-child {text-align:left}
+#book #percentile-table :is(th,td) {border-bottom:1px solid var(--faint);padding:11px 4px}
+#book:not(.ready) :is(.address-map,.timestamps,.command-key,#capacity .key,#reservations .key,#percentiles .key,#duplicates .key) {display:none}
+@media(max-width:700px) {
+  #book .address-map small {font-size:10px}
+  #book #streams.compressed i {width:1px}
+  #book #percentile-table :is(table,th,td) {font-size:12px}
+  #book #percentile-table :is(th,td) {padding:10px 2px}
+  #book .gap-plot>div:last-child {gap:2px}
+}

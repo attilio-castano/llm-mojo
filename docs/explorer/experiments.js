@@ -113,3 +113,109 @@
     bars('advance-bars', followup.control, followup.candidate, labels);
     $('advance-result').textContent = `With a growing history the reduction was ${((1-followup.ratio)*100).toFixed(2)}%.`;
   });
+
+  // Capacity and address translation are illustrations. The two timings below
+  // use separate recorded studies, each paired against its own control.
+  slide('positions', n => {
+    const kib = 12 * n;
+    $('position-count').value = number(n);
+    $('kv-size').textContent = kib % 1024 ? number(kib) + ' KiB' : kib/1024 + ' MiB';
+    $('kv-blocks').textContent = Math.ceil(n / 32);
+    $('kv-slack').textContent = (32 - n % 32) % 32;
+    $('storage').innerHTML = Array.from({length:128}, (_, i) => {
+      const filled = Math.max(0, Math.min(1, n / 32 - i));
+      return `<i style="--full:${100 * filled}%"></i>`;
+    }).join('');
+  });
+  let scattered = 0;
+  function showAddress(n) {
+    const table = scattered ? [2,0,3,1] : [0,1,2,3];
+    const block = Math.floor((n-1)/32);
+    const letter = i => 'ABCD'[i];
+    $('address-number').value = n;
+    $('logical-order').innerHTML = table.map((slot, i) =>
+      `<span class="${block === i ? 'located' : ''}">${letter(i)}<small>${32*i+1}–${32*i+32}</small></span>`
+    ).join('');
+    $('physical-order').innerHTML = table.map((_, slot) =>
+      `<span class="${table[block] === slot ? 'located' : ''}">${letter(table.indexOf(slot))}<small>Block ${slot}</small></span>`
+    ).join('');
+    $('address-lines').innerHTML = table.map((slot,i) => {
+      const x = 50 + i * 100, y = 50 + slot * 100;
+      return `<path class="${i === block ? 'located' : ''}" d="M${x} 0 C${x} 40 ${y} 40 ${y} 80"/>`;
+    }).join('');
+    $('address-result').textContent = `Token ${n} is in ${letter(block)}. Read physical block ${table[block]}, offset ${(n-1)%32}.`;
+  }
+  choose('mapping-options', scattered, value => { scattered = value; showAddress(+$('address').value); });
+  slide('address', showAddress);
+  pair('block-sizes', 32, 'block-context', 3968, (size, length) => {
+    const [old, revised, confirmation] = F.paging[length][size];
+    const labels = ['One block', size + ' slots'];
+    bars('block-old', old.control, old.candidate, labels, 2);
+    bars('block-new', revised.control, revised.candidate, labels, 2);
+    const confirmed = confirmation ? ` Fresh confirmation for 32 slots gave ${confirmation.ratio.toFixed(3)}×.` : '';
+    $('block-result').textContent = `Small blocks took ${old.ratio.toFixed(3)}× the control time in the first screen and ${revised.ratio.toFixed(3)}× in the rerun.` + confirmed;
+  });
+  choose('matching', 8, matches => {
+    const [batch, episode] = F.reuse[matches];
+    $('shared-readers').innerHTML = Array.from({length:8}, (_, i) =>
+      `<div><span>${'ABCDEFGH'[i]}</span><i class="${i < matches ? 'shared-sample' : 'bound'}"></i><i class="bound"></i></div>`
+    ).join('');
+    $('saved-rows').textContent = number(1024 * matches);
+    $('new-rows').textContent = number(8 * (1024 + 64 + 15) - 1024 * matches);
+    const pct = n => (100 * n).toFixed(1) + '%';
+    $('reused-time').textContent = `The batch took ${pct(batch)} of the time with reuse disabled. Including setup and handoff, the episode took ${pct(episode)}.`
+      + (matches ? '' : ' Both differences were inconclusive.');
+  });
+
+  choose('reader-count', 2, count => {
+    const privateBlocks = count * 3;
+    const required = 32 + privateBlocks;
+    $('pool').innerHTML = Array.from({length: Math.max(40, required)}, (_, i) => {
+      const kind = i < 32 ? 'shared-sample' : i >= 40 ? 'changed' : i < required ? 'bound' : 'match';
+      const owner = i >= 32 && i < required ? 'ABC'[Math.floor((i - 32) / 3)] : '';
+      return `<i class="${kind}">${owner}</i>`;
+    }).join('');
+    const summary = ['','Five blocks remain.','Two blocks remain. A third reader would need three.',
+                     'One block short. The third reader must wait.'];
+    $('pool-result').textContent = `32 + ${count} × 3 = ${required} blocks. ${summary[count]}`;
+  });
+
+  pair('stream-cap', 0, 'stream-window', 1200, (cap, end) => {
+    const times = F.schedule[8][cap].timing;
+    const labels = Array.from('ABCDEFGH');
+    const visible = end === 200 ? 2 : 8;
+    $('streams').classList.toggle('compressed', end === 1200);
+    tracks('streams', times.slice(0,visible), labels, end);
+    const a = times[0][1].toFixed(1), b = times[1][0].toFixed(1);
+    $('stream-result').textContent = `A’s second token arrived at ${a} ms. B’s first arrived at ${b} ms.`;
+    $('emissions').innerHTML = times.map((row,i) =>
+      `<p><b>${labels[i]}</b> ${row.map(t => t.toFixed(2)).join(' · ')} ms</p>`).join('');
+  });
+  choose('gap-matches', 8, matches => {
+    const caps = [0,32,16];
+    const label = cap => cap ? 'Cap ' + cap : 'No cap';
+    const group = F.schedule[matches];
+    $('gap-plots').innerHTML = caps.map(cap => {
+      const ordered = group[cap].ordered;
+      // Inclusive p95 is at zero-based index .95 × 119 = 113.05.
+      const p95 = .95 * ordered[113][0] + .05 * ordered[114][0];
+      const bars = ordered.slice(-30).map(([ms,mixed],i) =>
+        `<i class="${mixed ? 'mixed' : 'bound'}" style="height:${ms/60*100}%" title="Gap ${i+91} · ${ms.toFixed(2)} ms"></i>`
+      ).join('');
+      return `<div class="gap-plot">
+        <div><b>${label(cap)}</b><span>p95 · ${p95.toFixed(2)} ms</span></div>
+        <div aria-hidden="true">${bars}</div>
+      </div>`;
+    }).join('');
+    const table = caps.map(cap => {
+      const s = group[cap];
+      return `<tr><th scope="row">${label(cap)}</th><td>${s.mixed}</td><td>${s.p95.toFixed(2)}</td>
+        <td>${s.worst.toFixed(2)}</td><td>${s.completion.toFixed(0)}</td></tr>`;
+    }).join('');
+    $('percentile-table').innerHTML = `<table><caption>Four-run medians</caption>
+      <thead><tr><th scope="col">Policy</th><th scope="col">Mixed gaps</th><th scope="col">p95</th>
+      <th scope="col">Worst</th><th scope="col">Finish</th></tr></thead><tbody>${table}</tbody></table>`;
+    $('gap-result').textContent = matches === 8
+      ? 'With eight matches, p95 and the worst gap fall together.'
+      : 'With four matches, the worst gap falls but p95 goes up.';
+  });

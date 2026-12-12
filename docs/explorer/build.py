@@ -492,7 +492,7 @@ def render(root=ROOT):
         return text.replace(marker, (root / DIRECTORY / filename).read_text().strip())
 
     reader = (root / DIRECTORY / 'reader.html').read_text()
-    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'evidence'):
+    for name in ('essay', 'experiments', 'arithmetic', 'execution', 'memory', 'scheduling', 'evidence'):
         reader = include(reader, f'__{name.upper()}__', name + '.html')
     reader = reader.replace('__STUDIES__', '__REPO__/blob/main/studies/model_generation')
     reader = reader.replace('__REPO__', manifest['repository'])

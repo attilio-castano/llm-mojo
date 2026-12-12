@@ -390,6 +390,16 @@ class ExplorerEvidenceTests(unittest.TestCase):
                           for x in self.data["studies"]["accepted"]["variants"]], [11.69, 10.64, 24.51])
         self.assertEqual([round(x, 6) for x in f["reuse"][8]], [.108679, .191188])
         full, half = f["schedule"][8], f["schedule"][4]
+        for workload in (full, half):
+            for comparison in workload.values():
+                gaps = sorted(b - a for times in comparison["timing"] for a, b in zip(times, times[1:]))
+                self.assertEqual(len(gaps), 120)
+                self.assertEqual(len(comparison["ordered"]), 120)
+                for gap, (observed, mixed) in zip(gaps, comparison["ordered"]):
+                    # Each endpoint is rounded to 0.0001 ms for the timeline.
+                    self.assertAlmostEqual(gap, observed, delta=.000101)
+                    self.assertIsInstance(mixed, bool)
+                self.assertEqual(sum(mixed for _, mixed in comparison["ordered"]), comparison["mixed"])
         caps = (0, 32, 16)
         self.assertEqual([round(full[c]["p95"], 2) for c in caps], [54.42, 31.60, 19.99])
         self.assertEqual([round(half[c]["worst"], 2) for c in caps], [55.41, 32.23, 21.45])

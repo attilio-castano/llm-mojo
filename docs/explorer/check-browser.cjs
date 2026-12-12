@@ -100,6 +100,33 @@ async function check(browser) {
   assert.match(await read("#width-result"), /8\.77.*17\.71/);
   assert.match(await read("#advance-result"), /11\.26/);
 
+  await visit("memory", "#capacity");
+  await move("#positions", 4096);
+  assert.equal(await read("#kv-size"), "48 MiB");
+  await move("#positions", 33);
+  assert.equal(await read("#kv-slack"), "31");
+  await click("#mapping-options [value='1']");
+  assert.match(await read("#address-result"), /33.*B.*block 0, offset 0/);
+  await move("#address", 128);
+  assert.match(await read("#address-result"), /128.*D.*block 1, offset 31/);
+  assert.match(await read("#block-result"), /2\.807.*0\.987.*1\.010/);
+  await click("#block-sizes [value='128']");
+  assert.match(await read("#block-result"), /1\.352/);
+  await click("#matching [value='4']");
+  assert.equal(await read("#new-rows"), "4,728");
+  await click("#memory .turn-page a[href='#scheduling']");
+  await click("#reader-count [value='3']");
+  assert.match(await read("#pool-result"), /41 blocks/);
+  assert.equal(await page.locator("#streams i").count(), 128);
+  await click("#stream-cap [value='16']");
+  await click("#stream-window [value='200']");
+  assert.match(await read("#stream-result"), /74\.0.*136\.3/);
+  await click("#gap-matches [value='4']");
+  assert.equal(await page.locator("#gap-plots i").count(), 90);
+  assert.equal(await page.locator(".gap-plot:last-child .mixed").count(), 12);
+  assert.match(await read("#percentile-table"), /12\.79.*55\.41/s);
+  assert.match(await read("#gap-result"), /p95 goes up/);
+
   await visit("view=start", "#start-title");
   await move("#reply-range", 1);
   await click("#next-reply-token");
