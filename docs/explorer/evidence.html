@@ -7,7 +7,7 @@
 
   <nav class="contents" aria-label="Evidence index">
     <a href="#recording">Five tokens</a><a href="#dispatch">Two paths</a><a href="#bounds">192 choices</a>
-    <a href="#costs">Timing</a><a href="#gaps">Scheduling</a><a href="#max">MAX</a><a href="#reordered">Order of addition</a><a href="#builds">Builds</a>
+    <a href="#costs">Timing</a><a href="#gaps">Scheduling</a><a href="#max">MAX</a><a href="#reordered">Order of addition</a><a href="#rerun">Rerun</a><a href="#builds">Builds</a>
   </nav>
   <section id="recording">
     <div class="prose">
@@ -15,7 +15,7 @@
       <h2>What changed between the two runs?</h2>
       <p>One native executable, one checkpoint of Qwen2.5-0.5B-Instruct, one Apple M4 Pro GPU running Metal. The recording used Mojo 1.0.0 and MAX 26.5.0. The generation study fed the same plain text in one call or in chunks of at most four tokens. No chat template, temperature or random sampling. Each run generated 32 tokens, always feeding its own last choice back in.</p>
       <p>The Paris prompt has IDs 785, 6722, 315, 9625 and 374. The two replies agree at positions 1–11 and 13–32. Only position 12 differs. After that point identical choices do <em>not</em> mean identical input histories. Neither city ranking is reliable.</p>
-      <p class="sources"><a href="__STUDIES__/runtime.md#numerical-diagnosis">Study and reproduction</a><a href="__STUDIES__/runtime-generations.csv">All six replies</a><a href="__REPO__#run-the-chat">Try this on the current engine ↗</a><a href="#five">Replay the comparison ↑</a></p>
+      <p class="sources"><a href="__STUDIES__/runtime.md#numerical-diagnosis">Study and reproduction</a><a href="__STUDIES__/runtime-generations.csv">All six replies</a><a href="#rerun">What happened on a newer build?</a><a href="#five">Replay the comparison ↑</a></p>
     </div>
   </section>
   <section id="dispatch">
@@ -111,11 +111,33 @@
       <p class="sources"><a href="__STUDIES__/batch-reordered.md#model-level-diagnostics">Study</a><a href="__STUDIES__/batch-reordered.json.gz">Diagnostic records (.gz)</a><a href="#paris">Read the ending ↑</a></p>
     </div>
   </section>
+  <section id="rerun">
+    <div class="prose">
+      <p class="eyeline">The README commands · Same prompt, two builds</p>
+      <h2>Where do the replies diverge on a newer build?</h2>
+      <p>I ran the opening experiment again on the same model and GPU, this time with Mojo 1.1 and MAX 26.6. Five together produced the same 32 token IDs as before. Four then one produced the reply from the <a href="#reordered">adjacent-products experiment</a>, down to the last ID.</p>
+    </div>
+    <figure class="plate" id="rerun-figure">
+      <div class="switch live" id="rerun-options" role="group" aria-label="Build used for both prompt schedules">
+        <button value="0">Original · 3834fd8</button><button value="1">Later · ccf14b5</button>
+      </div>
+      <div class="run-line"><span>Five together</span><p id="rerun-whole">Paris. It is the largest city in <mark>Europe</mark> and the third largest city in the world.</p></div>
+      <div class="run-line"><span>Four, then one</span><p id="rerun-split">Paris. It is the largest city in <mark class="accent">the</mark> world by population.</p></div>
+      <div class="comparison-strip"><div id="rerun-strip" aria-hidden="true"></div></div>
+      <p class="result" id="rerun-result" aria-live="polite">The first eight tokens agree. All 24 remaining positions differ.</p>
+      <figcaption>One square per generated position. Stripes mark differences between the two schedules <em>within</em> a build. The excerpts stop at the first period after the highlighted choice.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>In the <a href="#dispatch">original recording</a>, both prompt schedules used configuration 0. In the rerun, five rows together still used 0, but the last word on its own took configuration 26. Every step after the prompt used 26. Several kernels changed between builds. Matching a recorded sentence doesn’t isolate the operation that changed it.</p>
+      <p>The <a href="__REPO__#run-the-chat">two commands in the README</a> run the engine in your checkout. To inspect the actual route and token IDs, append <code>--report build/whole.tsv</code> to the first command and <code>--report build/split.tsv</code> to the second. In each report, look for a <code>token</code> event with index 8. That’s the ninth generated token.</p>
+      <p class="sources"><a href="__STUDIES__/runtime-prompt-replay.json">Both recorded outputs</a><a href="__REPO__/blob/main/docs/explorer/README.md#repeat-the-prompt">How to compare the IDs</a><a href="__REPO__/blob/b4e31ea608795f93460d06f1aa6f811d64c78619/docs/generation.md">Fast route at the time ↗</a><a href="#paris">Back to the essay ↑</a></p>
+    </div>
+  </section>
   <section id="builds">
     <div class="prose">
       <p class="eyeline">Native GPU recordings · Apple M4 Pro / Metal</p>
       <h2>Which build ran?</h2>
-      <p>Each study used its own checkout. Open a recording to find the compressed JSON with the inputs and observations, or a revision to inspect the code at the time. CPU probes and the compiled MAX fixtures have separate references above.</p>
+      <p>Each study used its own checkout. Open a recording to find the inputs and observations, or a revision to inspect the code at the time. CPU probes and the compiled MAX fixtures have separate references above.</p>
       <table class="builds">
         <thead><tr><th scope="col">Recording</th><th scope="col">Revision</th><th scope="col">Mojo / MAX</th></tr></thead>
         <tbody>__RUN_ROWS__</tbody>

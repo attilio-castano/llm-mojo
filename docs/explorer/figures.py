@@ -67,7 +67,7 @@ def projections(archive, decode):
     diag = archive['diagnostics']
     require(archive['timing']['build']['source']['repository']['commit'] ==
             '3185eea5cf08ec4d6a13a9b5694567ccdab31f5f', 'projection source changed')
-    replies = []
+    ids = []
     for arm, expected in [('5', (56, 186)), ('8', (57, 185))]:
         choices = diag['hf'][arm]['choices']
         # history-1 = prompt 0, chunk size 4. Its one-row prefill tail is call 1.
@@ -76,13 +76,42 @@ def projections(archive, decode):
                 and Counter(x['source'] for x in choices) == {'decode': 57, 'history': 187}
                 and Counter(x['source'] for x in choices if x['token'] == x['reference_token'])
                 == {'decode': expected[0], 'history': expected[1]}, 'projection comparison changed')
-        replies.append(decode([x['token'] for x in rows]))
+        ids.append([x['token'] for x in rows])
+    replies = [decode(tokens) for tokens in ids]
     require(replies[0][:8] == replies[1][:8] and
             [t[8] for t in replies] == [' Europe', ' the'], 'unexpected ninth token')
     calls = diag['decode_comparison']['calls']
-    return dict(replies=replies, fixed=[
+    return dict(replies=replies, ids=ids, fixed=[
         dict(call=x['call'], differing=round(x['logits']['differing'] * 151936),
              before=x['reference_token'], after=x['candidate_token']) for x in calls])
+
+
+def prompt_replay(replay, original, order, tokenizer, decode):
+    """Compare schedules within each build, then compare the actual IDs across studies."""
+    model = replay['model']
+    require(model['revision'] == tokenizer['modelRevision']
+            and model['tokenizer_sha256'] == tokenizer['sourceSha256']
+            and model['tokenizer_tables_sha256'] == original['tokenizer_sha256']
+            and replay['prompt_ids'] == original['records'][0]['prompt_ids']
+            and replay['prompt'] == original['records'][0]['prompt']
+            and replay['mode'] == original['policy'], 'different replay prompt, tokenizer or mode')
+    whole, split = replay['records']
+    replies = []
+    for run, cap, calls in [(whole, 0, [(0, 0)]), (split, 4, [(0, 0), (4, 26)])]:
+        require(run['device'] == 'Apple M4 Pro/metal' and run['unobserved_output_exact']
+                and run['chunk_rows'] == cap and run['decode_configuration'] == 26
+                and [(c['offset'], c['configuration']) for c in run['prefill']] == calls
+                and run['decode_calls'] == 31 and run['cached_positions'] == 36
+                and run['finish'] == 'limit' and len(run['tokens']) == 32,
+                'prompt replay route or output check changed')
+        pieces = decode(run['tokens'])
+        require(''.join(pieces) == run['text'], 'prompt replay text mismatch')
+        replies.append(pieces)
+    require(whole['tokens'] == original['records'][0]['tokens']
+            and split['tokens'] == order['ids'][1], 'prompt replay does not match earlier token IDs')
+    changed = [i for i, (a, b) in enumerate(zip(whole['tokens'], split['tokens'])) if a != b]
+    require(changed == list(range(8, 32)), 'later prompt schedules no longer diverge at nine')
+    return dict(replies=replies)
 
 
 def arithmetic(geometry, rounding):
@@ -257,8 +286,11 @@ def derive(manifest, load, accepted, rejected):
         return [bytes.fromhex(manifest['tokenizer']['pieces'][str(i)]).decode() for i in ids]
     # Load the larger serving archives separately. Only the figures travel to the browser.
     history_source = manifest['assets']['generation']['uncompressedSha256']
-    return dict(generations=generations(load('generation'), load('history'), history_source, decode),
-                order=projections(load('reordered'), decode),
+    original = load('generation')
+    histories = generations(original, load('history'), history_source, decode)
+    order = projections(load('reordered'), decode)
+    replay = prompt_replay(load('promptReplay'), original, order, manifest['tokenizer'], decode)
+    return dict(generations=histories, order=order, replay=replay,
                 arithmetic=arithmetic(load('geometry'), load('rounding')),
                 policies=policies(load('policies')), advancing=advancing(load('advancing')),
                 paging=paging(load('paged'), load('loop')),

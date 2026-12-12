@@ -31,6 +31,7 @@ DIRECTORY = Path('docs/explorer')
 MARKER = '__EXPLORER_DATA__'
 GPU_RUNS = {
     'generation': 'Five-token prompt',
+    'promptReplay': 'Prompt rerun',
     'reordered': 'Order of addition',
     'residualNorm': 'Fewer commands',
     'projectionArrangements': 'Projection widths',

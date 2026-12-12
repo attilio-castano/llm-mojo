@@ -407,6 +407,34 @@ class ExplorerEvidenceTests(unittest.TestCase):
         self.assertEqual([c["call"] for c in order["fixed"] if c["before"] != c["after"]], [22])
         self.assertEqual([order["fixed"][i]["differing"] for i in (19, 21)], [151157, 134752])
 
+    def test_prompt_rerun_preserves_build_and_schedule_boundaries(self):
+        figures = self.data["figures"]
+        original = figures["generations"]
+        replay = read_json(ROOT / self.manifest["assets"]["promptReplay"]["path"])
+        whole, split = replay["records"]
+        self.assertEqual(whole["tokens"], [x["id"] for x in original["decisions"][0]])
+        self.assertEqual(split["tokens"], figures["order"]["ids"][1])
+        self.assertEqual([i for i, pair in enumerate(zip(whole["tokens"], split["tokens"]))
+                          if pair[0] != pair[1]], list(range(8, 32)))
+        text = (ROOT / EXPLORER / "evidence.html").read_text()
+        for side, tokens in zip(("whole", "split"), figures["replay"]["replies"]):
+            excerpt = re.search(fr'<p id="rerun-{side}">(.+?)</p>', text)[1]
+            self.assertEqual(re.sub("<[^>]+>", "", excerpt), "".join(tokens[:tokens.index(".", 8)+1]).strip())
+            self.assertIn(">" + tokens[8].strip() + "</mark>", excerpt)
+        self.assertEqual(whole["prefill"], [{"offset": 0, "configuration": 0}])
+        self.assertEqual(split["prefill"][-1], {"offset": 4, "configuration": 26})
+        split["prefill"][-1]["configuration"] = 0
+        tokenizer = self.manifest["tokenizer"]
+
+        def decode(ids):
+            return [bytes.fromhex(tokenizer["pieces"][str(i)]).decode() for i in ids]
+
+        with self.assertRaisesRegex(ValueError, "replay route"):
+            builder.figures.prompt_replay(
+                replay, builder.load_asset(ROOT, self.manifest, "generation"),
+                figures["order"], tokenizer, decode,
+            )
+
     def test_gpu_table_requires_the_recorded_platform_and_build(self):
         runs = self.data["runs"]
         self.assertEqual(set(runs), set(builder.GPU_RUNS))
@@ -414,7 +442,8 @@ class ExplorerEvidenceTests(unittest.TestCase):
         for name, run in runs.items():
             with self.subTest(name=name):
                 self.assertEqual(run["device"], "Apple M4 Pro / metal")
-                versions = ("1.1.0", "26.6.0") if name in {"prefix", "caps"} else ("1.0.0", "26.5.0")
+                recent = name in {"prefix", "caps", "promptReplay"}
+                versions = ("1.1.0", "26.6.0") if recent else ("1.0.0", "26.5.0")
                 self.assertEqual((run["mojo"], run["max"]), versions)
                 self.assertIn('/commit/' + run["revision"], html)
                 self.assertIn('/blob/main/' + self.manifest["assets"][name]["path"], html)

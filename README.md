@@ -61,7 +61,8 @@ uv run --locked llm-mojo chat
 ```
 
 Setup checks the toolchain, downloads and verifies about 1 GB of model files
-once per Mac, and builds the chat program. Use `/reset` for a new conversation
+once per Mac, and compiles chat and generation. Allow time for the first
+build. Subsequent runs reuse the binaries. Use `/reset` for a new conversation
 and `/exit` to quit. See [prerequisites](docs/development.md) and
 [chat controls](docs/chat.md).
 
@@ -73,8 +74,10 @@ uv run --locked llm-mojo generate --prompt "The capital of France is" --max-new-
 ```
 
 Zero sends the whole prompt. Four limits each call to four input rows.
-The [original runs](https://attilio-castano.github.io/llm-mojo/#recording)
-predate changes to the kernels. Today’s replies may differ.
+Look at tokens **9 and 12**. When I [ran this again on a newer build](https://attilio-castano.github.io/llm-mojo/#rerun),
+the two replies first differed at token nine. One continued “in Europe” and
+the other “in the world by population.” Your build may choose differently.
+[Compare your token IDs with the recordings](docs/explorer/README.md#repeat-the-prompt).
 
 ## Inside the engine
 

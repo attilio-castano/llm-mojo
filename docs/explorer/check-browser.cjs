@@ -91,8 +91,16 @@ async function check(browser) {
   await move("#fixed-call", 20);
   assert.match(await read("#fixed-result"), /151,157.*both chose ID 11/);
 
+  await visit("rerun", "#rerun");
+  assert.equal(await read("#rerun-whole mark"), "Europe");
+  assert.equal(await read("#rerun-split mark"), "the");
+  assert.equal(await page.locator("#rerun-strip .changed").count(), 24);
+  await click("#rerun-options [value='0']");
+  assert.equal(await read("#rerun-whole mark"), "third");
+  assert.equal(await read("#rerun-split mark"), "second");
+  assert.equal(await page.locator("#rerun-strip .changed").count(), 1);
   await visit("builds", "#builds");
-  assert.equal(await page.locator(".builds tbody tr").count(), 10);
+  assert.equal(await page.locator(".builds tbody tr").count(), 11);
   await visit("experiments", "#experiments");
   await click("#experiments h2 a[href='#arithmetic']");
   await visible("#duplicates");

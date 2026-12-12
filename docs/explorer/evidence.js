@@ -65,3 +65,16 @@ function outcome(row) {
     const winner = before === after ? `both chose ID ${before}` : `the winning ID changed from ${before} to ${after}`;
     $('fixed-result').textContent = `At call ${n}, ${number(differing)} scores differed and ${winner}.`;
   });
+
+  choose('rerun-options', 1, later => {
+    const pair = later ? F.replay.replies : generations.replies.slice(0, 2);
+    const first = pair[0].findIndex((piece, i) => piece !== pair[1][i]);
+    for (const [i, tokens] of pair.entries()) {
+      const stop = tokens.indexOf('.', first) + 1;
+      phrase(i ? 'rerun-split' : 'rerun-whole', tokens, stop, first, Boolean(i));
+    }
+    differences('rerun-strip', pair);
+    $('rerun-result').textContent = later
+      ? 'The first eight tokens agree. All 24 remaining positions differ.'
+      : 'Only the twelfth token differs. The next twenty agree again.';
+  });

@@ -20,7 +20,8 @@ Links to full studies and source on GitHub require a connection.
   [two MAX comparisons](https://attilio-castano.github.io/llm-mojo/#max) and the
   [192 decisions](https://attilio-castano.github.io/llm-mojo/#bounds). Select a
   decision to see the highlighted token in its original reply.
-  The [build table](https://attilio-castano.github.io/llm-mojo/#builds) links ten
+  [Compare two builds](https://attilio-castano.github.io/llm-mojo/#rerun) on the original prompt.
+  The [build table](https://attilio-castano.github.io/llm-mojo/#builds) links eleven
   GPU recordings to their source revisions. The builder checks the recorded
   hardware and uses the compiler and runtime versions from each archive.
 - [Engine](https://attilio-castano.github.io/llm-mojo/#view=token) opens the
@@ -85,6 +86,55 @@ Its small numeric scores are illustrative; the compiler tests exercise separate
 representative records. The result concerns selection from already rounded
 BF16 scores and checked host evaluation. GPU schedule correspondence and
 full-model schedule invariance remain open.
+
+## Repeat the prompt
+
+After [setup](../../README.md#run-the-chat), run the same two generation
+commands with a report for each one. Choose fresh report paths.
+
+```sh
+uv run --locked llm-mojo generate --prompt "The capital of France is" --max-new-tokens 32 --chunk-rows 0 --report build/whole.tsv
+uv run --locked llm-mojo generate --prompt "The capital of France is" --max-new-tokens 32 --chunk-rows 4 --report build/split.tsv
+```
+
+Read the actual device and the prompt configurations from each report. Compare
+the generated IDs, counting the first choice as position one. This check also
+shows whether your runs match the [later recording](../../studies/model_generation/runtime-prompt-replay.json).
+
+```sh
+python3 - <<'PY'
+import csv, json
+from itertools import zip_longest
+from pathlib import Path
+saved = json.loads(Path('studies/model_generation/runtime-prompt-replay.json').read_text())
+runs = []
+for name, recorded in zip(('whole', 'split'), saved['records']):
+    with Path(f'build/{name}.tsv').open() as stream:
+        events = list(csv.DictReader(stream, delimiter='\t'))
+    def values(kind):
+        return [e['value'] for e in events if e['event'] == kind]
+    assert list(map(int, values('prompt'))) == saved['prompt_ids']
+    runs.append(list(map(int, values('token'))))
+    print(name, values('device'), values('configuration'), 'matches replay', runs[-1] == recorded['tokens'])
+print('Lengths', [len(ids) for ids in runs])
+print('Different positions', [i for i, (a, b) in enumerate(zip_longest(*runs), 1) if a != b])
+PY
+```
+
+The two plain commands and their reported counterparts ran at `ccf14b5`
+on Apple M4 Pro / Metal with Mojo 1.1.0 and MAX 26.6.0. Each plain output
+matched the bytes printed with reporting enabled. The native source tree,
+lockfile and project configuration were unchanged from
+[`b4e31ea`](https://github.com/attilio-castano/llm-mojo/tree/b4e31ea608795f93460d06f1aa6f811d64c78619).
+The dependency digest in the recording hashes the sorted, compact JSON of
+the `sources` mapping from `build/generate/binary.json`.
+
+All 32 whole-prompt IDs match the original whole-prompt run. All 32 split
+IDs match arrangement 8 in the later [order-of-addition study](../../studies/model_generation/batch-reordered.md#model-level-diagnostics).
+The split run used configuration 26 for the last prompt row, where the
+original used 0. These are separate builds. Their prepared-model manifests
+also differ. This comparison checks outputs only. The recordings leave
+open which arithmetic operation caused the change.
 
 ## Rebuild and verify
 

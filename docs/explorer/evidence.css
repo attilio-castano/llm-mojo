@@ -40,6 +40,16 @@
   #book .key {justify-content:flex-start}
 }
 
+#book .run-line {display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:baseline;margin:24px auto}
+#book .run-line span {font:13px var(--mono);color:var(--muted)}
+#book .run-line p {margin:0;font:22px/1.45 var(--serif);text-wrap:pretty}
+#book #rerun-figure .comparison-strip {margin-bottom:12px}
+@media(max-width:600px) {
+  #book .run-line {grid-template-columns:1fr;gap:6px}
+  #book .run-line p {font-size:19px}
+  #book #rerun-options button {font-size:12px;padding-inline:7px}
+}
+
 #book .builds {width:100%;border-collapse:collapse;text-align:left;margin:28px 0 42px;font:15px/1.4 var(--sans);letter-spacing:0}
 #book .builds :is(td,th) {border-bottom:1px solid var(--faint);padding:11px 8px 11px 0}
 #book .builds th {font:inherit;white-space:normal}
