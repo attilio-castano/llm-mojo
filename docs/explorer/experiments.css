@@ -81,6 +81,23 @@
 /* Arrival times and ordered gaps */
 #book #streams>div {grid-template-columns:22px 1fr}
 #book #streams.compressed i {width:2px}
+#book.ready .batch-body {display:block}
+#book .batch-budget {display:flex;height:17px;background:var(--faint)}
+#book #batch-decode, #book #batch-lanes .now {background:var(--green)}
+#book #batch-lanes {margin:22px auto}
+#book #batch-lanes>div {display:grid;grid-template-columns:1em 1fr 4.5em;align-items:center;gap:10px;margin:6px 0;font:13px var(--mono)}
+#book #batch-lanes>div>div {display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
+#book #batch-lanes i {height:clamp(10px,1.6vw,17px);background:#eeeee6;border-radius:1px}
+#book #batch-lanes .past {background:#90c4b3}
+#book #batch-lanes span:last-child {text-align:right}
+#book #batch-record {font:13px/1.7 var(--mono);margin:14px auto;text-align:center}
+#book #batch-replay .controls input {flex:1 1 60px}
+#book #batch-replay .batch-body button {font-size:13px;padding-inline:9px}
+@media(max-width:540px) {
+  #book #batch-lanes>div {font-size:11px;gap:6px}
+  #book #batch-lanes>div>div {gap:1px}
+  #book #batch-replay .key {gap:8px}
+}
 #book details.timestamps {margin:18px 0}
 #book details.timestamps summary {font-size:14px;cursor:pointer;text-align:center;color:var(--green)}
 #book #emissions {font:13px/1.5 var(--mono);margin-top:15px}

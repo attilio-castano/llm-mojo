@@ -167,6 +167,40 @@
       + (matches ? '' : ' Both differences were inconclusive.');
   });
 
+  // The reference batch has its own trace and pool, separate from the cap study.
+  const batch = DATA.serving;
+  function showBatch(n) {
+    const step = batch.steps[n - 1];
+    $('batch-step').value = n;
+    $('batch-position').value = n + ' / ' + batch.steps.length;
+    $('batch-prev').disabled = n === 1;
+    $('batch-next').disabled = n === batch.steps.length;
+    $('batch-decode').style.width = 100 * step.decode_seqs / batch.tokenBudget + '%';
+    $('batch-prefill').style.width = 100 * step.prefill_tokens / batch.tokenBudget + '%';
+    $('decode-count').textContent = step.decode_seqs + ' decode';
+    $('prefill-count').textContent = step.prefill_tokens + ' prefill';
+    $('unused-count').textContent = (batch.tokenBudget - step.total_tokens) + ' unused';
+    const emitted = batch.events.filter(e => e.kind === 'token' && e.step_id <= step.step_id);
+    const active = [];
+    $('batch-lanes').innerHTML = batch.requests.map((request, i) => {
+      const label = 'ABCDEFGH'[i];
+      const tokens = emitted.filter(e => e.request_id === request.request_id);
+      if (tokens.some(e => e.step_id === step.step_id)) active.push(label);
+      const squares = Array.from({length:request.max_new_tokens}, (_, j) =>
+        !tokens[j] ? '<i></i>' : tokens[j].step_id === step.step_id ? '<i class="now"></i>' : '<i class="past"></i>');
+      return `<div><span>${label}</span><div aria-hidden="true">${squares.join('')}</div><span>${tokens.length} / ${request.max_new_tokens}</span></div>`;
+    }).join('');
+    const recipients = active.length === batch.requests.length ? 'All eight' : active.join(', ');
+    $('batch-summary').textContent = `${recipients} ${active.length === 1 ? 'gets' : 'get'} a token. ${step.blocks_free} of ${batch.blocks} cache blocks free.`;
+    $('batch-record').textContent = `Step ID ${step.step_id} (counting from zero) · ${step.total_tokens} rows · ${step.admitted} admitted · ${step.waiting} waiting · ${step.finished} finished · ${step.preempted} preempted · ${(step.execute_ns / 1e6).toFixed(3)} ms executing`;
+  }
+  slide('batch-step', showBatch);
+  $('batch-prev').onclick = () => showBatch(+$('batch-step').value - 1);
+  $('batch-next').onclick = () => showBatch(+$('batch-step').value + 1);
+  for (const button of $('batch-replay').querySelectorAll('button[value]')) {
+    button.onclick = () => showBatch(+button.value);
+  }
+
   choose('reader-count', 2, count => {
     const privateBlocks = count * 3;
     const required = 32 + privateBlocks;

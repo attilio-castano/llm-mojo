@@ -87,7 +87,7 @@ on one machine.
 
 - [Follow one token through the code](docs/walkthrough.md). The native path
   runs tokenization, the model, GPU kernels and streaming in Mojo.
-- [Explore the serving core](https://attilio-castano.github.io/llm-mojo/#view=token&route=engine&component=engine&chapter=serving).
+- [Step through a recorded batch](https://attilio-castano.github.io/llm-mojo/#batch).
   Mojo schedules requests and manages cache pages. It can also run
   [three compiled MAX models](studies/model_generation/chat.md#mojo-enginecore-with-compiled-max-models)
   behind the same scheduler.

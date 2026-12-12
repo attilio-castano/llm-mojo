@@ -145,6 +145,24 @@ async function check(browser) {
   await click("#matching [value='4']");
   assert.equal(await read("#new-rows"), "4,728");
   await click("#memory .turn-page a[href='#scheduling']");
+  await visible("#batch-replay");
+  assert.equal(await read("#prefill-count"), "253 prefill");
+  await click("#batch-next");
+  assert.equal(await read("#prefill-count"), "253 prefill");
+  await click("#batch-next");
+  assert.equal(await read("#prefill-count"), "6 prefill");
+  assert.equal(await read("#batch-lanes>div:nth-child(4)>span:last-child"), "1 / 32");
+  await click("#batch-prev");
+  assert.equal(await read("#batch-lanes>div:nth-child(4)>span:last-child"), "0 / 32");
+  for (let n = 1; n <= 46; n++) {
+    await move("#batch-step", n);
+    assert.equal(await read("#batch-position"), n + " / 46");
+    assert.ok(await page.locator("#batch-lanes .now").count() > 0);
+  }
+  assert.equal(await page.locator("#batch-lanes :is(.now,.past)").count(), 256);
+  assert.match(await read("#batch-summary"), /128 of 128/);
+  await click("#batch-replay [value='16']");
+  assert.equal(await page.locator("#batch-lanes .now").count(), 8);
   await click("#reader-count [value='3']");
   assert.match(await read("#pool-result"), /41 blocks/);
   assert.equal(await page.locator("#streams i").count(), 128);

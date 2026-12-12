@@ -8,18 +8,52 @@
   <div class="prose">
     <p>Imagine you’re already reading a reply. The engine needs to process just one new token to keep yours going. Someone else is waiting for the first word of theirs. Getting them started requires reading the uncached part of their prompt, a step called <em>prefill</em>.</p>
     <p>The engine can put both jobs in the same GPU step. Everyone in that step waits until it finishes. You can divide the prompt into smaller pieces, but the new reader has to wait for the last piece before seeing a word.</p>
-    <h2>Only two fit at once</h2>
-    <p>Start with the <a href="#sharing">eight readers</a> who share 1,024 cached positions. Give the engine just 40 memory blocks. The opening document needs 32. Each reader needs three private blocks for 64 more input rows and 15 rows of generation. The scheduler reserves enough room to finish each admitted reply.</p>
   </div>
-  <figure class="plate" id="reservations">
-    <div class="switch live" id="reader-count" role="group" aria-label="Requests to admit at once">
-      <button value="1">One reader</button><button value="2">Two</button><button value="3">Three</button>
+  <section id="batch">
+    <div class="prose">
+      <h2>How do you divide one step?</h2>
+      <p>Watch the engine serve eight requests with room for 256 rows of work per step. By step 4, the first three readers each need one row to continue. That leaves 253 for the fourth reader’s 512-token prompt.</p>
+      <p>Advance twice. The engine reads 253 tokens, another 253, then the last six. Only then does D get a first token. How many have A, B and C received by then?</p>
     </div>
-    <div id="pool" aria-hidden="true"></div>
-    <div class="key"><span><i class="shared-sample"></i>Shared</span><span><i class="bound"></i>Private</span><span><i class="match"></i>Available</span><span><i class="changed"></i>Over capacity</span></div>
-    <p class="result" id="pool-result" aria-live="polite">32 + 2 × 3 = 38 blocks. Two readers fit. A third would need 41.</p>
-    <figcaption>Space required by the full-reuse workload. With two readers, the next waiting request can join as soon as one reader finishes. This arithmetic illustrates the reservation rule. <a href="#view=token&amp;route=engine&amp;component=engine&amp;chapter=serving">Step through a separate reference batch →</a></figcaption>
-  </figure>
+    <figure class="plate" id="batch-replay">
+      <div class="controls live">
+        <button id="batch-prev" aria-label="Previous batch step">←</button>
+        <input type="range" id="batch-step" aria-label="Batch step" min="1" max="46" value="4">
+        <button id="batch-next" aria-label="Next batch step">→</button>
+        <output for="batch-step" id="batch-position">4 / 46</output>
+      </div>
+      <div class="live batch-body">
+        <div class="batch-budget" aria-hidden="true"><i id="batch-decode"></i><i id="batch-prefill" class="mixed"></i></div>
+        <div class="key"><span><i class="bound"></i><span id="decode-count"></span></span><span><i class="mixed"></i><span id="prefill-count"></span></span><span id="unused-count"></span></div>
+        <div id="batch-lanes"></div>
+        <div class="controls">
+          <button value="1">Start</button><button value="4">Start D’s prompt</button><button value="16">Eight replies</button><button value="32">First finish</button><button value="46">End</button>
+        </div>
+      </div>
+      <p class="result" id="batch-summary" aria-live="polite">At step 6, A has six tokens, B has five, C has four and D gets its first.</p>
+      <details class="timestamps">
+        <summary>Inspect the recorded step</summary>
+        <p id="batch-record"></p>
+      </details>
+      <figcaption>Each row has room for 32 reply tokens. Dark marks arrived in this step. The bar above shows the division of 256 rows. This separate <a href="__STUDIES__/engine-core.md">Metal study ↗</a> uses synthetic prompts, 128 cache blocks and synchronous reference configuration 27. All eight requests arrived together. <a href="#builds">Check the build →</a></figcaption>
+    </figure>
+  </section>
+
+  <section id="admission">
+    <div class="prose">
+      <h2>Only two fit at once</h2>
+      <p>Now switch to the <a href="#sharing">eight readers</a> who share 1,024 cached positions. Give the engine just 40 memory blocks. The opening document needs 32. Each reader needs three private blocks for 64 more input rows and 15 rows of generation. The scheduler reserves enough room to finish each admitted reply.</p>
+    </div>
+    <figure class="plate" id="reservations">
+      <div class="switch live" id="reader-count" role="group" aria-label="Requests to admit at once">
+        <button value="1">One reader</button><button value="2">Two</button><button value="3">Three</button>
+      </div>
+      <div id="pool" aria-hidden="true"></div>
+      <div class="key"><span><i class="shared-sample"></i>Shared</span><span><i class="bound"></i>Private</span><span><i class="match"></i>Available</span><span><i class="changed"></i>Over capacity</span></div>
+      <p class="result" id="pool-result" aria-live="polite">32 + 2 × 3 = 38 blocks. Two readers fit. A third would need 41.</p>
+      <figcaption>Space required by the full-reuse workload. With two readers, the next waiting request can join as soon as one reader finishes. This arithmetic illustrates the reservation rule.</figcaption>
+    </figure>
+  </section>
 
   <section id="timeline">
     <div class="prose">

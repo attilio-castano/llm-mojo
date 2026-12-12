@@ -317,6 +317,23 @@
 /* Arrival times and ordered gaps */
 #book #streams>div {grid-template-columns:22px 1fr}
 #book #streams.compressed i {width:2px}
+#book.ready .batch-body {display:block}
+#book .batch-budget {display:flex;height:17px;background:var(--faint)}
+#book #batch-decode, #book #batch-lanes .now {background:var(--green)}
+#book #batch-lanes {margin:22px auto}
+#book #batch-lanes>div {display:grid;grid-template-columns:1em 1fr 4.5em;align-items:center;gap:10px;margin:6px 0;font:13px var(--mono)}
+#book #batch-lanes>div>div {display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
+#book #batch-lanes i {height:clamp(10px,1.6vw,17px);background:#eeeee6;border-radius:1px}
+#book #batch-lanes .past {background:#90c4b3}
+#book #batch-lanes span:last-child {text-align:right}
+#book #batch-record {font:13px/1.7 var(--mono);margin:14px auto;text-align:center}
+#book #batch-replay .controls input {flex:1 1 60px}
+#book #batch-replay .batch-body button {font-size:13px;padding-inline:9px}
+@media(max-width:540px) {
+  #book #batch-lanes>div {font-size:11px;gap:6px}
+  #book #batch-lanes>div>div {gap:1px}
+  #book #batch-replay .key {gap:8px}
+}
 #book details.timestamps {margin:18px 0}
 #book details.timestamps summary {font-size:14px;cursor:pointer;text-align:center;color:var(--green)}
 #book #emissions {font:13px/1.5 var(--mono);margin-top:15px}
@@ -707,13 +724,13 @@
       <p class="eyeline">03 · Memory</p>
       <h2><a href="#memory">How many times should we read the same document? →</a></h2>
       <p>Keep each reader’s words in order while moving their stored keys and values around in memory. Then share the first 1,024 positions across conversations.</p>
-      <p class="sources"><a href="#memory">Move the blocks →</a><a href="#view=token&amp;route=engine&amp;component=blocks&amp;chapter=serving">Inspect the block table</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/README.md">Read the study ↗</a></p>
+      <p class="sources"><a href="#memory">Move the blocks →</a><a href="#pages">Inspect the block table</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/README.md">Read the study ↗</a></p>
     </section>
     <section>
       <p class="eyeline">04 · Scheduling</p>
       <h2><a href="#scheduling">Can shorter interruptions make the 95th percentile worse? →</a></h2>
       <p>Keep the work and the replies fixed. Let an arriving prompt interrupt an active reader in smaller chunks. Look at both how long and how often that reader waits.</p>
-      <p class="sources"><a href="#scheduling">Try three schedules →</a><a href="#view=token&amp;route=engine&amp;component=engine&amp;chapter=serving">Step through a batch</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/active-prefill/README.md">Read the study ↗</a></p>
+      <p class="sources"><a href="#scheduling">Try three schedules →</a><a href="#batch">Step through a batch</a><a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-prefix-evidence/active-prefill/README.md">Read the study ↗</a></p>
     </section>
     <aside><a href="#essay">Read the essay from the beginning ↑</a> · <a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/README.md">Browse the complete study index ↗</a></aside>
   </div>
@@ -925,7 +942,7 @@
       </div>
       <div class="controls live"><label for="address">Token number</label><input id="address" type="range" min="1" max="128" value="33"><output for="address" id="address-number">33</output></div>
       <p class="result" id="address-result" aria-live="polite">Token 33 is in block B, at offset 0. The table locates B in the pool.</p>
-      <figcaption>Illustrative address translation with 32 positions per block. Token numbers start at one. Physical block numbers and offsets start at zero. The order in which attention visits past tokens can stay fixed. <a href="#view=token&amp;route=engine&amp;chapter=serving&amp;component=blocks">Inspect block accounting in a recorded batch →</a></figcaption>
+      <figcaption>Illustrative address translation with 32 positions per block. Token numbers start at one. Physical block numbers and offsets start at zero. The order in which attention visits past tokens can stay fixed. <a href="#batch-replay">Inspect block accounting in a recorded batch →</a></figcaption>
     </figure>
     <div class="prose">
       <p>There’s a price. Before the GPU can read a key it may have to read the address of its block. In the original kernel, a group of threads worked on every 32nd key. With 32 slots per block, <em>each key</em> came from a different block.</p>
@@ -991,18 +1008,52 @@
   <div class="prose">
     <p>Imagine you’re already reading a reply. The engine needs to process just one new token to keep yours going. Someone else is waiting for the first word of theirs. Getting them started requires reading the uncached part of their prompt, a step called <em>prefill</em>.</p>
     <p>The engine can put both jobs in the same GPU step. Everyone in that step waits until it finishes. You can divide the prompt into smaller pieces, but the new reader has to wait for the last piece before seeing a word.</p>
-    <h2>Only two fit at once</h2>
-    <p>Start with the <a href="#sharing">eight readers</a> who share 1,024 cached positions. Give the engine just 40 memory blocks. The opening document needs 32. Each reader needs three private blocks for 64 more input rows and 15 rows of generation. The scheduler reserves enough room to finish each admitted reply.</p>
   </div>
-  <figure class="plate" id="reservations">
-    <div class="switch live" id="reader-count" role="group" aria-label="Requests to admit at once">
-      <button value="1">One reader</button><button value="2">Two</button><button value="3">Three</button>
+  <section id="batch">
+    <div class="prose">
+      <h2>How do you divide one step?</h2>
+      <p>Watch the engine serve eight requests with room for 256 rows of work per step. By step 4, the first three readers each need one row to continue. That leaves 253 for the fourth reader’s 512-token prompt.</p>
+      <p>Advance twice. The engine reads 253 tokens, another 253, then the last six. Only then does D get a first token. How many have A, B and C received by then?</p>
     </div>
-    <div id="pool" aria-hidden="true"></div>
-    <div class="key"><span><i class="shared-sample"></i>Shared</span><span><i class="bound"></i>Private</span><span><i class="match"></i>Available</span><span><i class="changed"></i>Over capacity</span></div>
-    <p class="result" id="pool-result" aria-live="polite">32 + 2 × 3 = 38 blocks. Two readers fit. A third would need 41.</p>
-    <figcaption>Space required by the full-reuse workload. With two readers, the next waiting request can join as soon as one reader finishes. This arithmetic illustrates the reservation rule. <a href="#view=token&amp;route=engine&amp;component=engine&amp;chapter=serving">Step through a separate reference batch →</a></figcaption>
-  </figure>
+    <figure class="plate" id="batch-replay">
+      <div class="controls live">
+        <button id="batch-prev" aria-label="Previous batch step">←</button>
+        <input type="range" id="batch-step" aria-label="Batch step" min="1" max="46" value="4">
+        <button id="batch-next" aria-label="Next batch step">→</button>
+        <output for="batch-step" id="batch-position">4 / 46</output>
+      </div>
+      <div class="live batch-body">
+        <div class="batch-budget" aria-hidden="true"><i id="batch-decode"></i><i id="batch-prefill" class="mixed"></i></div>
+        <div class="key"><span><i class="bound"></i><span id="decode-count"></span></span><span><i class="mixed"></i><span id="prefill-count"></span></span><span id="unused-count"></span></div>
+        <div id="batch-lanes"></div>
+        <div class="controls">
+          <button value="1">Start</button><button value="4">Start D’s prompt</button><button value="16">Eight replies</button><button value="32">First finish</button><button value="46">End</button>
+        </div>
+      </div>
+      <p class="result" id="batch-summary" aria-live="polite">At step 6, A has six tokens, B has five, C has four and D gets its first.</p>
+      <details class="timestamps">
+        <summary>Inspect the recorded step</summary>
+        <p id="batch-record"></p>
+      </details>
+      <figcaption>Each row has room for 32 reply tokens. Dark marks arrived in this step. The bar above shows the division of 256 rows. This separate <a href="https://github.com/attilio-castano/llm-mojo/blob/main/studies/model_generation/engine-core.md">Metal study ↗</a> uses synthetic prompts, 128 cache blocks and synchronous reference configuration 27. All eight requests arrived together. <a href="#builds">Check the build →</a></figcaption>
+    </figure>
+  </section>
+
+  <section id="admission">
+    <div class="prose">
+      <h2>Only two fit at once</h2>
+      <p>Now switch to the <a href="#sharing">eight readers</a> who share 1,024 cached positions. Give the engine just 40 memory blocks. The opening document needs 32. Each reader needs three private blocks for 64 more input rows and 15 rows of generation. The scheduler reserves enough room to finish each admitted reply.</p>
+    </div>
+    <figure class="plate" id="reservations">
+      <div class="switch live" id="reader-count" role="group" aria-label="Requests to admit at once">
+        <button value="1">One reader</button><button value="2">Two</button><button value="3">Three</button>
+      </div>
+      <div id="pool" aria-hidden="true"></div>
+      <div class="key"><span><i class="shared-sample"></i>Shared</span><span><i class="bound"></i>Private</span><span><i class="match"></i>Available</span><span><i class="changed"></i>Over capacity</span></div>
+      <p class="result" id="pool-result" aria-live="polite">32 + 2 × 3 = 38 blocks. Two readers fit. A third would need 41.</p>
+      <figcaption>Space required by the full-reuse workload. With two readers, the next waiting request can join as soon as one reader finishes. This arithmetic illustrates the reservation rule.</figcaption>
+    </figure>
+  </section>
 
   <section id="timeline">
     <div class="prose">
@@ -2033,6 +2084,40 @@ $('header-revision').textContent='Source snapshot · '+String(DATA.meta.revision
     $('reused-time').textContent = `The batch took ${pct(batch)} of the time with reuse disabled. Including setup and handoff, the episode took ${pct(episode)}.`
       + (matches ? '' : ' Both differences were inconclusive.');
   });
+
+  // The reference batch has its own trace and pool, separate from the cap study.
+  const batch = DATA.serving;
+  function showBatch(n) {
+    const step = batch.steps[n - 1];
+    $('batch-step').value = n;
+    $('batch-position').value = n + ' / ' + batch.steps.length;
+    $('batch-prev').disabled = n === 1;
+    $('batch-next').disabled = n === batch.steps.length;
+    $('batch-decode').style.width = 100 * step.decode_seqs / batch.tokenBudget + '%';
+    $('batch-prefill').style.width = 100 * step.prefill_tokens / batch.tokenBudget + '%';
+    $('decode-count').textContent = step.decode_seqs + ' decode';
+    $('prefill-count').textContent = step.prefill_tokens + ' prefill';
+    $('unused-count').textContent = (batch.tokenBudget - step.total_tokens) + ' unused';
+    const emitted = batch.events.filter(e => e.kind === 'token' && e.step_id <= step.step_id);
+    const active = [];
+    $('batch-lanes').innerHTML = batch.requests.map((request, i) => {
+      const label = 'ABCDEFGH'[i];
+      const tokens = emitted.filter(e => e.request_id === request.request_id);
+      if (tokens.some(e => e.step_id === step.step_id)) active.push(label);
+      const squares = Array.from({length:request.max_new_tokens}, (_, j) =>
+        !tokens[j] ? '<i></i>' : tokens[j].step_id === step.step_id ? '<i class="now"></i>' : '<i class="past"></i>');
+      return `<div><span>${label}</span><div aria-hidden="true">${squares.join('')}</div><span>${tokens.length} / ${request.max_new_tokens}</span></div>`;
+    }).join('');
+    const recipients = active.length === batch.requests.length ? 'All eight' : active.join(', ');
+    $('batch-summary').textContent = `${recipients} ${active.length === 1 ? 'gets' : 'get'} a token. ${step.blocks_free} of ${batch.blocks} cache blocks free.`;
+    $('batch-record').textContent = `Step ID ${step.step_id} (counting from zero) · ${step.total_tokens} rows · ${step.admitted} admitted · ${step.waiting} waiting · ${step.finished} finished · ${step.preempted} preempted · ${(step.execute_ns / 1e6).toFixed(3)} ms executing`;
+  }
+  slide('batch-step', showBatch);
+  $('batch-prev').onclick = () => showBatch(+$('batch-step').value - 1);
+  $('batch-next').onclick = () => showBatch(+$('batch-step').value + 1);
+  for (const button of $('batch-replay').querySelectorAll('button[value]')) {
+    button.onclick = () => showBatch(+button.value);
+  }
 
   choose('reader-count', 2, count => {
     const privateBlocks = count * 3;
